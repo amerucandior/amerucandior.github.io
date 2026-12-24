@@ -1,0 +1,71 @@
+/* Atomus cutout studio pop design tokens */
+:root {
+  /* Brand */
+  --color-electric: #2172ff;
+  --color-coral: #ff5b51;
+  --color-lavender: #bea9f8;
+  --color-navy: #01023d;
+  --color-ice: #dbe8ff;
+
+  /* Accent */
+  --color-yellow: #ffd951;
+  --color-green: #19a97b;
+
+  /* Neutral */
+  --color-footer-link: #7b8499;
+  --color-canvas: #121212;
+  --color-footer-note: #4d5360;
+  --color-white: #ffffff;
+
+  /* Page-type variants */
+  --color-stage-navy: #010361;
+  --color-toggle-gray: #d2d4d6;
+  --color-ink: #000000;
+  --color-select-ink: #222222;
+  --color-paper: #fbfbfb;
+
+  /* Artboard and dark preview surfaces */
+  --color-artboard: #e6e8ee;
+  --color-preview: #18191f;
+  --color-preview-line: #2a2d36;
+  --color-preview-muted: #a6aec0;
+
+  /* Typography */
+  --font-sans: "Ppneuemontreal", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Ppneueworld", "Bodoni Moda", Georgia, serif;
+
+  /* Spacing */
+  --space-seam: 7.2px;
+  --space-aside: 13.8px;
+  --space-inline: 14.4px;
+  --space-frame: 28.8px;
+  --space-row: 57.6px;
+  --space-stage: 72px;
+  --space-chapter: 100.8px;
+  --space-offer: 144px;
+
+  /* Corner radii */
+  --radius-sticker: 90px;
+  --radius-field: 77px;
+  --radius-slab: 50.4px;
+  --radius-artboard: 48px;
+  --radius-toy: 22px;
+  --radius-editor: 21.6px;
+
+  /* Motion */
+  --ease-atomus: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --duration-fast: 0.2s;
+  --duration-med: 0.4s;
+  --duration-slow: 1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

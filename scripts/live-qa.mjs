@@ -1,0 +1,439 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const KEEP_SCREENSHOTS = process.argv.includes("--keep-screenshots");
+const QA_BASE_DIR = "/tmp/codex-handoff";
+const PROFILE_DIR = path.join(QA_BASE_DIR, `portfolio-qa-${process.pid}`);
+const SHOT_DIR = path.join(QA_BASE_DIR, "portfolio-qa-screenshots");
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".json": "application/json; charset=utf-8"
+};
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`ASSERT FAIL: ${msg}`);
+  console.log(`PASS: ${msg}`);
+}
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+      const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+      const filePath = path.resolve(REPO_ROOT, rel);
+      if (!filePath.startsWith(REPO_ROOT) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not found");
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const ct = MIME[ext] || "application/octet-stream";
+      res.writeHead(200, { "Content-Type": ct });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port, baseUrl: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+async function runHttpProbes(baseUrl) {
+  const routes = [
+    { p: "/", type: "text/html", nonEmpty: true },
+    { p: "/styles/tokens.css", type: "text/css", nonEmpty: true },
+    { p: "/styles/atomus.css", type: "text/css", nonEmpty: true },
+    { p: "/scripts/app.js", type: "javascript", nonEmpty: true },
+    { p: "/assets/favicon.svg", type: "image/svg+xml", nonEmpty: true },
+    { p: "/.nojekyll", type: "application/octet-stream", nonEmpty: false }
+  ];
+
+  for (const route of routes) {
+    const res = await fetch(`${baseUrl}${route.p}`);
+    const body = await res.arrayBuffer();
+    const ct = res.headers.get("content-type") || "";
+    assert(res.status === 200, `HTTP 200 ${route.p} (${body.byteLength}B, ${ct})`);
+    assert(ct.includes(route.type), `Content-Type ${route.p} includes ${route.type}`);
+    if (route.nonEmpty) {
+      assert(body.byteLength > 0, `Non-empty response body for ${route.p}`);
+    }
+  }
+}
+
+function findChromeBinary() {
+  const candidates = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  throw new Error("No Chromium/Google Chrome binary found");
+}
+
+function launchChrome() {
+  fs.mkdirSync(PROFILE_DIR, { recursive: true });
+  const bin = findChromeBinary();
+  const proc = spawn(
+    bin,
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-gpu",
+      "--disable-dev-shm-usage",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${PROFILE_DIR}`,
+      "--window-size=1440,900",
+      "about:blank"
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] }
+  );
+
+  return new Promise((resolve, reject) => {
+    let stderrBuf = "";
+    const timer = setTimeout(() => {
+      proc.kill("SIGKILL");
+      reject(new Error(`Chrome DevTools startup timeout. stderr=${stderrBuf}`));
+    }, 15000);
+
+    proc.stderr.on("data", (chunk) => {
+      stderrBuf += chunk.toString("utf8");
+      const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve({ proc, wsUrl: m[1] });
+      }
+    });
+    proc.on("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Chrome exited early (${code}). stderr=${stderrBuf}`));
+    });
+  });
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.seq = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+  }
+
+  async open() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", () => resolve(), { once: true });
+      this.ws.addEventListener("error", (err) => reject(err), { once: true });
+    });
+    this.ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(String(event.data));
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(`CDP error ${msg.error.code}: ${msg.error.message}`));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        const list = this.listeners.get(msg.method) || [];
+        for (const fn of list) fn(msg.params, msg.sessionId);
+      }
+    });
+  }
+
+  on(method, fn) {
+    const list = this.listeners.get(method) || [];
+    list.push(fn);
+    this.listeners.set(method, list);
+  }
+
+  send(method, params = {}, sessionId = undefined) {
+    const id = ++this.seq;
+    const payload = { id, method, params };
+    if (sessionId) payload.sessionId = sessionId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify(payload));
+    });
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+}
+
+async function evalJs(cdp, sessionId, expression) {
+  const res = await cdp.send(
+    "Runtime.evaluate",
+    { expression, returnByValue: true, awaitPromise: true },
+    sessionId
+  );
+  if (res.exceptionDetails) {
+    throw new Error(`Page eval exception: ${JSON.stringify(res.exceptionDetails)}`);
+  }
+  return res.result ? res.result.value : undefined;
+}
+
+async function saveShot(cdp, sessionId, fileName, fullPage = false) {
+  const params = { format: "png" };
+  if (fullPage) {
+    const metrics = await cdp.send("Page.getLayoutMetrics", {}, sessionId);
+    const width = Math.ceil(metrics.contentSize.width);
+    const height = Math.ceil(metrics.contentSize.height);
+    params.captureBeyondViewport = true;
+    params.clip = { x: 0, y: 0, width, height, scale: 1 };
+  }
+  const { data } = await cdp.send("Page.captureScreenshot", params, sessionId);
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  const target = path.join(SHOT_DIR, fileName);
+  fs.writeFileSync(target, Buffer.from(data, "base64"));
+  console.log(`SHOT: ${target}`);
+}
+
+async function main() {
+  let serverObj = null;
+  let chromeObj = null;
+  let cdp = null;
+
+  try {
+    serverObj = await startStaticServer();
+    console.log(`SERVER: ${serverObj.baseUrl}`);
+    await runHttpProbes(serverObj.baseUrl);
+
+    chromeObj = await launchChrome();
+    console.log(`CHROME: ${chromeObj.wsUrl}`);
+
+    cdp = new CdpClient(chromeObj.wsUrl);
+    await cdp.open();
+
+    const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+
+    const pageErrors = [];
+    const consoleErrors = [];
+    cdp.on("Runtime.exceptionThrown", (params) => {
+      pageErrors.push(params.exceptionDetails?.text || "unknown exception");
+    });
+    cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type === "error") {
+        consoleErrors.push(params.args.map((a) => a.value ?? a.description ?? "").join(" "));
+      }
+    });
+
+    await cdp.send("Page.enable", {}, sessionId);
+    await cdp.send("Runtime.enable", {}, sessionId);
+
+    await cdp.send(
+      "Emulation.setDeviceMetricsOverride",
+      { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+      sessionId
+    );
+
+    const loadDone = new Promise((resolve) => {
+      cdp.on("Page.loadEventFired", () => resolve());
+    });
+    await cdp.send("Page.navigate", { url: `${serverObj.baseUrl}/` }, sessionId);
+    await Promise.race([loadDone, new Promise((r) => setTimeout(r, 8000))]);
+    await new Promise((r) => setTimeout(r, 600));
+
+    // Computed Atomus style assertions at 1440x900
+    const styles = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const gs = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const cs = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return { bg: cs.backgroundColor, r: cs.borderTopLeftRadius, transform: cs.transform, rowGap: cs.rowGap, w: rect.width, h: rect.height };
+        };
+        return {
+          body: gs("body"),
+          lavender: gs("#lavender-field"),
+          coral: gs(".feature-slab--coral"),
+          electric: gs(".feature-slab--electric"),
+          spread: gs(".spread-stack"),
+          editor: gs(".editor-panel"),
+          preview: gs(".preview-stage"),
+          blueSticker: gs(".closing-sticker-blue"),
+          iceSticker: gs(".closing-sticker-ice"),
+          title: document.title,
+          h1Text: document.querySelector("h1")?.textContent?.replace(/\\s+/g, " ").trim()
+        };
+      })()`
+    );
+
+    assert(styles.body.bg === "rgb(18, 18, 18)", `body bg is ${styles.body.bg}`);
+    assert(styles.lavender.bg === "rgb(190, 169, 248)", `lavender bg is ${styles.lavender.bg}`);
+    assert(styles.lavender.r === "77px", `lavender radius is ${styles.lavender.r}`);
+    assert(styles.coral.bg === "rgb(255, 91, 81)", `coral slab bg is ${styles.coral.bg}`);
+    assert(styles.coral.r === "50.4px", `coral slab radius is ${styles.coral.r}`);
+    assert(styles.electric.bg === "rgb(33, 114, 255)", `electric slab bg is ${styles.electric.bg}`);
+    assert(styles.electric.r === "50.4px", `electric slab radius is ${styles.electric.r}`);
+    assert(styles.spread.rowGap === "7.2px", `spread rowGap is ${styles.spread.rowGap}`);
+    assert(styles.editor.bg === "rgb(251, 251, 251)", `editor bg is ${styles.editor.bg}`);
+    assert(styles.editor.r === "21.6px", `editor radius is ${styles.editor.r}`);
+    assert(
+      styles.preview.w >= styles.editor.w * 1.8,
+      `preview width (${styles.preview.w.toFixed(1)}) >= 1.8x editor width (${styles.editor.w.toFixed(1)})`
+    );
+    assert(styles.blueSticker.r === "90px", `blue closing sticker radius is ${styles.blueSticker.r}`);
+    assert(
+      styles.iceSticker.transform && styles.iceSticker.transform !== "none",
+      `ice closing sticker rotated transform is ${styles.iceSticker.transform}`
+    );
+
+    // Screenshot desktop before mutation
+    if (KEEP_SCREENSHOTS) {
+      await saveShot(cdp, sessionId, "desktop-1440.png", false);
+      await saveShot(cdp, sessionId, "desktop-full-1440.png", true);
+    }
+
+    // Live interaction 1: Lavender switch toggle + drag + reset
+    const switchResult = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const sw = document.querySelector("#lavender-field button[role='switch']");
+        const track = sw.querySelector(".switch-track");
+        const beforeChecked = sw.getAttribute("aria-checked");
+        const beforeBg = getComputedStyle(track).backgroundColor;
+        sw.click();
+        const afterChecked = sw.getAttribute("aria-checked");
+        const afterBg = getComputedStyle(track).backgroundColor;
+        return { beforeChecked, beforeBg, afterChecked, afterBg, status: document.querySelector("#workbench-status").textContent };
+      })()`
+    );
+    assert(switchResult.beforeChecked === "true" && switchResult.afterChecked === "false", "Workbench switch toggled true -> false");
+    assert(switchResult.beforeBg === "rgb(25, 169, 123)", `Switch on-color is ${switchResult.beforeBg}`);
+    assert(switchResult.status.includes("2 of 3"), `Workbench status updated: ${switchResult.status}`);
+    await new Promise((r) => setTimeout(r, 260));
+    const offBg = await evalJs(
+      cdp,
+      sessionId,
+      `getComputedStyle(document.querySelector("#lavender-field button[role='switch'] .switch-track")).backgroundColor`
+    );
+    assert(offBg === "rgb(210, 212, 214)", `Switch off-color is ${offBg}`);
+
+    const dragResult = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const chip = document.querySelector("#lavender-field [data-draggable='true']");
+        const rect = chip.getBoundingClientRect();
+        const startX = rect.left + rect.width / 2;
+        const startY = rect.top + rect.height / 2;
+        chip.dispatchEvent(new PointerEvent("pointerdown", { clientX: startX, clientY: startY, button: 0, bubbles: true, pointerId: 1 }));
+        chip.dispatchEvent(new PointerEvent("pointermove", { clientX: startX + 70, clientY: startY - 40, button: 0, bubbles: true, pointerId: 1 }));
+        chip.dispatchEvent(new PointerEvent("pointerup", { clientX: startX + 70, clientY: startY - 40, button: 0, bubbles: true, pointerId: 1 }));
+        const movedDx = chip.style.getPropertyValue("--dx");
+        const movedDy = chip.style.getPropertyValue("--dy");
+        document.querySelector("#reset-workbench").click();
+        const resetDx = chip.style.getPropertyValue("--dx");
+        const resetSw = document.querySelector("#lavender-field button[role='switch']").getAttribute("aria-checked");
+        return { movedDx, movedDy, resetDx, resetSw };
+      })()`
+    );
+    assert(dragResult.movedDx === "70px" && dragResult.movedDy === "-40px", `Chip dragged by (${dragResult.movedDx}, ${dragResult.movedDy})`);
+    assert(dragResult.resetDx === "0px" && dragResult.resetSw === "true", "Reset table restored chip position and switch defaults");
+
+    // Live interaction 2: Editor duet filtering + lens switch
+    const inspectorResult = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const sel = document.querySelector("#system-select");
+        const initialCount = sel.options.length;
+        const initialTitle = document.querySelector("#preview-title").textContent;
+        document.querySelector("#filter-public-only").click();
+        const publicCount = sel.options.length;
+        const firstPublicHref = document.querySelector("#preview-links a")?.getAttribute("href") || "";
+        document.querySelector(".palette-btn[data-domain='fintech']").click();
+        const fintechPublicCount = sel.options.length;
+        const fintechPublicTitle = document.querySelector("#preview-title").textContent;
+        document.querySelector(".lens-btn[data-lens='proof']").click();
+        const proofVisible = getComputedStyle(document.querySelector("#preview-proof-panel")).display !== "none";
+        const flowHidden = getComputedStyle(document.querySelector("#preview-flow-panel")).display === "none";
+        document.querySelector(".palette-btn[data-domain='all']").click();
+        document.querySelector("#filter-public-only").click();
+        document.querySelector(".lens-btn[data-lens='flow']").click();
+        const flowRestored = getComputedStyle(document.querySelector("#preview-flow-panel")).display !== "none";
+        const proofHiddenAgain = getComputedStyle(document.querySelector("#preview-proof-panel")).display === "none";
+        return { initialCount, initialTitle, publicCount, firstPublicHref, fintechPublicCount, fintechPublicTitle, proofVisible, flowHidden, flowRestored, proofHiddenAgain };
+      })()`
+    );
+    assert(inspectorResult.initialCount === 9, `Initial inspector option count is ${inspectorResult.initialCount}`);
+    assert(inspectorResult.publicCount === 4, `Public-only filter narrowed options to ${inspectorResult.publicCount}`);
+    assert(
+      inspectorResult.firstPublicHref.startsWith("https://github.com/amerucandior/"),
+      `Public repo link verified: ${inspectorResult.firstPublicHref}`
+    );
+    assert(inspectorResult.fintechPublicCount === 1, `Public fintech filter narrowed to ${inspectorResult.fintechPublicCount} (${inspectorResult.fintechPublicTitle})`);
+    assert(inspectorResult.proofVisible && inspectorResult.flowHidden && inspectorResult.flowRestored && inspectorResult.proofHiddenAgain, "Lens toggle swapped flow diagram and proof/stack panel computed display cleanly");
+
+    // Multi-viewport zero horizontal overflow check
+    const viewports = [
+      [1560, 950],
+      [1440, 900],
+      [768, 1024],
+      [375, 812],
+      [320, 700]
+    ];
+    for (const [w, h] of viewports) {
+      await cdp.send(
+        "Emulation.setDeviceMetricsOverride",
+        { width: w, height: h, deviceScaleFactor: 1, mobile: w <= 768 },
+        sessionId
+      );
+      await new Promise((r) => setTimeout(r, 150));
+      const overflow = await evalJs(
+        cdp,
+        sessionId,
+        `({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })`
+      );
+      assert(overflow.sw <= overflow.iw, `Viewport ${w}x${h}: scrollWidth ${overflow.sw} <= innerWidth ${overflow.iw}`);
+      if (KEEP_SCREENSHOTS && w === 375) {
+        await saveShot(cdp, sessionId, "mobile-375.png", false);
+      }
+    }
+
+    assert(pageErrors.length === 0, `Zero uncaught page exceptions (got ${pageErrors.length}: ${pageErrors.join("; ")})`);
+    assert(consoleErrors.length === 0, `Zero console errors (got ${consoleErrors.length}: ${consoleErrors.join("; ")})`);
+    console.log("LIVE QA SUITE PASSED");
+  } finally {
+    if (cdp) cdp.close();
+    if (chromeObj && chromeObj.proc && !chromeObj.proc.killed) {
+      chromeObj.proc.kill("SIGTERM");
+      await new Promise((r) => setTimeout(r, 300));
+      if (!chromeObj.proc.killed) chromeObj.proc.kill("SIGKILL");
+    }
+    if (serverObj && serverObj.server) {
+      serverObj.server.close();
+    }
+    if (fs.existsSync(PROFILE_DIR)) {
+      fs.rmSync(PROFILE_DIR, { recursive: true, force: true });
+    }
+    // Remove base dir if empty and screenshots were not kept
+    if (!KEEP_SCREENSHOTS && fs.existsSync(QA_BASE_DIR)) {
+      const rest = fs.readdirSync(QA_BASE_DIR);
+      if (rest.length === 0) fs.rmSync(QA_BASE_DIR, { recursive: true, force: true });
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

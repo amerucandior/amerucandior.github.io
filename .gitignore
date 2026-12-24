@@ -1,0 +1,5 @@
+.DS_Store
+Thumbs.db
+.qa-artifacts/
+*.log
+_site/
