@@ -1,0 +1,25 @@
+# Ian Mwirigi
+
+> Full-Stack and Fintech Software Engineer in Nairobi, Kenya. Junior Software Engineer at Eclectics International (Apr 2026 to Present; promoted twice in 9 months from Intern to Associate to Junior SWE).
+
+## Focus
+- Regulated payment rails and integrations (CEMAC/GIMAC mTLS switch flows, Store-and-Forward retries, SFTP EOD clearing, Safaricom M-Pesa Daraja STK callbacks).
+- Backend APIs and modular monoliths in Java (Spring Boot, Spring Modulith, Spring Cloud), Python (FastAPI, LLM workflows), Rust (Axum, SQLx), and Go.
+- Full-stack UIs in Angular (18 and 22) and Next.js 16 / React 19 / TypeScript.
+
+## Public Repositories
+- [Credit Passport API](https://github.com/amerucandior/credit-passport): Java 25, Spring Boot 4, Spring Modulith lender API with JWT consent gateway, OpenAPI, and 9 JUnit test files.
+- [Credit Passport Scoring](https://github.com/amerucandior/credit-passport-scoring): Python 3.13 FastAPI parser and rule-based scorer for M-Pesa, bank, and SACCO statements.
+- [Job Tracker Agent](https://github.com/amerucandior/job-tracker-agent): Autonomous Linux agent using systemd user timers, Gmail OAuth2, Outlook MSAL PKCE, Gemini/Ollama structured Pydantic extraction, SQLite checkpointing, Notion sync, 5 ADRs, and 5 pytest modules (MIT).
+- [Ranchr](https://github.com/amerucandior/ranchr): Full-stack livestock marketplace with Java 25 Spring Modulith API, Angular 22.2.0 client, STOMP/SockJS WebSockets, KYC/OTP, Cloudinary uploads, and Africa's Talking SMS.
+- [Nouri Storefront](https://github.com/amerucandior/naomi-foods): Next.js 16 App Router storefront with Zustand cart, cookie-gated admin CRUD, M-Pesa Daraja STK Push, Supabase persistence, and Vitest tests.
+
+## Live Demos
+- [Lumen](https://amerucandior.github.io/lumen/) ([source](https://github.com/amerucandior/lumen)): Interactive 120,000-star WebGL 2 particle galaxy with custom shaders and live ECG trace.
+- [Karibu Kenya](https://amerucandior.github.io/karibu-kenya/) ([source](https://github.com/amerucandior/karibu-kenya)): Single-file animated HTML5 Canvas scene of Mt Kenya, the Great Migration, and a Jamhuri Day countdown.
+
+## Contact
+- Portfolio: https://amerucandior.github.io/
+- Email: mailto:ianmwirigi@outlook.com
+- GitHub: https://github.com/amerucandior
+- LinkedIn: https://www.linkedin.com/in/ian-mwirigi-27939821a/

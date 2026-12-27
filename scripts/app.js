@@ -3,7 +3,7 @@ const SYSTEMS = [
     id: "gimac-api",
     name: "GIMAC Regional Payment Switch Adapter",
     shortLabel: "GIMAC Payment Switch (Java)",
-    org: "Eclectics International",
+    org: "Eclectics International (Apr 2026 - Present)",
     domain: "fintech",
     domainColor: "#ff5b51",
     isPublic: false,
@@ -23,7 +23,7 @@ const SYSTEMS = [
     id: "portals",
     name: "ESB Mesh & Full-Stack Operations Portal",
     shortLabel: "ESB Mesh & Portal (Spring + Angular)",
-    org: "Eclectics International",
+    org: "Eclectics International (Apr 2026 - Present)",
     domain: "saas",
     domainColor: "#2172ff",
     isPublic: false,
@@ -38,6 +38,28 @@ const SYSTEMS = [
       { title: "Audit & Fraud Mesh", sub: "Kafka stream + Redis", accent: "#19a97b" }
     ],
     links: []
+  },
+  {
+    id: "job-tracker-agent",
+    name: "Job Tracker Agent: Autonomous LLM Pipeline",
+    shortLabel: "Job Tracker Agent (Python + LLM)",
+    org: "Personal Open Source · 4 GitHub stars",
+    domain: "saas",
+    domainColor: "#2172ff",
+    isPublic: true,
+    badge: "Public GitHub repo · MIT",
+    summary:
+      "Autonomous Linux agent on systemd --user timers (0 MB idle RAM) monitoring Gmail (OAuth2) and Outlook (MSAL PKCE). Combines heuristic ATS pre-filtering with Gemini or local Ollama Pydantic extraction, SQLite idempotent checkpointing, and Notion board sync.",
+    proof: "5 ADRs (docs/adr/0001..0005), 5 pytest modules, MIT license",
+    stack: ["Python 3.13", "uv", "Gemini / Ollama", "Pydantic", "OAuth2 / MSAL PKCE", "SQLite", "systemd", "Notion API", "pytest"],
+    flow: [
+      { title: "Gmail & Outlook", sub: "OAuth2 + MSAL PKCE", accent: "#bea9f8" },
+      { title: "Heuristic + LLM", sub: "Pydantic JSON schema", accent: "#2172ff" },
+      { title: "SQLite & Notion", sub: "Idempotent timeline", accent: "#19a97b" }
+    ],
+    links: [
+      { label: "View GitHub repo", url: "https://github.com/amerucandior/job-tracker-agent", primary: true }
+    ]
   },
   {
     id: "oxalis",
@@ -69,9 +91,9 @@ const SYSTEMS = [
     isPublic: true,
     badge: "Public GitHub repo",
     summary:
-      "Consent-gated lender API built in Spring Boot paired with a FastAPI scoring engine that parses M-Pesa, bank, and SACCO statements into rule-based scores, risk bands, and improvement guidance on AWS.",
-    proof: "Dual-service OpenAPI contract + cloud PostgreSQL and MySQL on AWS",
-    stack: ["Java", "Spring Boot", "Spring Security", "PostgreSQL", "FastAPI", "Python", "Docker", "AWS"],
+      "Consent-gated lender API built in Java 25 and Spring Boot 4 (Spring Modulith) paired with a Python 3.13 FastAPI engine that parses M-Pesa, bank, and SACCO statements into rule-based scores and risk bands.",
+    proof: "9 JUnit test files on API, OpenAPI contract, Docker Compose & non-prod AWS",
+    stack: ["Java 25", "Spring Boot 4", "Spring Modulith", "PostgreSQL", "FastAPI", "Python 3.13", "Docker", "AWS"],
     flow: [
       { title: "Statement Upload", sub: "M-Pesa, bank, SACCO", accent: "#ffd951" },
       { title: "FastAPI Scorer", sub: "Rule-based risk band", accent: "#ff5b51" },
@@ -146,20 +168,20 @@ const SYSTEMS = [
   },
   {
     id: "ranchr",
-    name: "Ranchr: Livestock Marketplace & Vet API",
-    shortLabel: "Ranchr API (Spring Boot + WS)",
-    org: "Personal Backend",
+    name: "Ranchr: Livestock Marketplace (Spring + Angular)",
+    shortLabel: "Ranchr Full-Stack (Spring + Angular)",
+    org: "Personal Full-Stack",
     domain: "saas",
     domainColor: "#2172ff",
     isPublic: true,
     badge: "Public GitHub repo",
     summary:
-      "REST marketplace backend implementing JWT access/refresh rotation (15m / 7d), KYC with OTP, KVB vet license uploads via Cloudinary, WebSocket presence, and Africa's Talking SMS alerts.",
-    proof: "End-to-end KYC, OTP, multipart upload, and WebSocket vet workflow",
-    stack: ["Java", "Spring Boot", "Spring Security", "JPA", "WebSocket", "Cloudinary", "Africa's Talking"],
+      "Full-stack marketplace pairing a Java 25 Spring Modulith backend with an Angular 22.2.0 web client (STOMP/SockJS WebSockets). Ships JWT access/refresh rotation (15m / 7d), KYC with OTP, KVB vet license uploads via Cloudinary, Africa's Talking SMS alerts, and Docker config.",
+    proof: "Full-stack: 10 JUnit + 8 Angular specs, Docker & Qodana config",
+    stack: ["Java 25", "Spring Modulith", "Angular 22.2.0", "STOMP / SockJS", "Spring Security", "Cloudinary", "Africa's Talking", "Docker"],
     flow: [
-      { title: "KYC & OTP Auth", sub: "15m / 7d JWT rotation", accent: "#2172ff" },
-      { title: "KVB Vet Verify", sub: "Cloudinary multipart", accent: "#bea9f8" },
+      { title: "Angular 22 UI", sub: "STOMP + SockJS client", accent: "#2172ff" },
+      { title: "KYC & KVB Auth", sub: "15m / 7d JWT rotation", accent: "#bea9f8" },
       { title: "Presence & SMS", sub: "WebSocket + AT alerts", accent: "#ff5b51" }
     ],
     links: [
@@ -167,27 +189,24 @@ const SYSTEMS = [
     ]
   },
   {
-    id: "karibu-netlens",
-    name: "Hotspot Billing (Go), Karibu Kenya & Netlens",
-    shortLabel: "Go Billing, Karibu & Netlens",
-    org: "Personal Utilities",
+    id: "hotspot-billing",
+    name: "Hotspot Billing Server (Go + Mikrotik)",
+    shortLabel: "Hotspot Billing (Go + M-Pesa)",
+    org: "Personal Utility",
     domain: "product",
     domainColor: "#19a97b",
-    isPublic: true,
-    badge: "Public GitHub repos",
+    isPublic: false,
+    badge: "Personal utility · Private repo",
     summary:
-      "Compact zero-bloat tools: a Go net/http captive portal billing server provisioning MAC-locked Mikrotik users on M-Pesa callback, Karibu Kenya single-file canvas art, and Netlens Linux network telemetry.",
-    proof: "Zero-dependency runtime tools & Safaricom callback-driven uptime locks",
-    stack: ["Go net/http", "Mikrotik RouterOS", "M-Pesa Daraja", "Python Telemetry", "HTML5 Canvas"],
+      "Compact Go net/http captive portal billing server wiring M-Pesa STK Push checkout to Safaricom callback truth and RouterOS API MAC-locked session provisioning with enforced uptime limits.",
+    proof: "Callback-driven session provisioning with zero heavy framework deps",
+    stack: ["Go net/http", "Mikrotik RouterOS", "M-Pesa Daraja", "REST Callbacks"],
     flow: [
-      { title: "Captive / Local UI", sub: "STK request or canvas", accent: "#ffd951" },
+      { title: "Captive Portal", sub: "STK Push request", accent: "#ffd951" },
       { title: "Callback Truth", sub: "Safaricom verify hook", accent: "#19a97b" },
       { title: "RouterOS Session", sub: "MAC-locked uptime", accent: "#2172ff" }
     ],
-    links: [
-      { label: "Karibu Kenya", url: "https://github.com/amerucandior/karibu-kenya", primary: true },
-      { label: "Netlens telemetry", url: "https://github.com/amerucandior/netlens", primary: false }
-    ]
+    links: []
   }
 ];
 

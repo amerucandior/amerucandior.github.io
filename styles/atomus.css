@@ -156,7 +156,7 @@ select {
 
 .monument-wrap {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: center;
   line-height: 1;
   gap: 8px;
@@ -168,7 +168,6 @@ select {
   font-size: 125.3px;
   line-height: 1;
   color: var(--color-white);
-  margin-top: 28px;
 }
 
 .monument {
@@ -246,7 +245,7 @@ select {
   font-size: 12px;
   line-height: 1.6;
   letter-spacing: 0.042em;
-  color: var(--color-footer-note);
+  color: var(--color-footer-link);
 }
 
 /* Scene 1: Centered masthead & Artboard reveal */
@@ -654,14 +653,17 @@ select {
 
 .toy-btn--blue {
   background-color: var(--color-electric);
+  color: var(--color-ink);
 }
 
 .toy-btn--coral {
   background-color: var(--color-coral);
+  color: var(--color-canvas);
 }
 
 .toy-btn--green {
   background-color: var(--color-green);
+  color: var(--color-canvas);
 }
 
 .toy-btn--yellow {
@@ -1061,7 +1063,7 @@ select {
   padding: 10px 20px;
   border-radius: 999px;
   background-color: var(--color-electric);
-  color: var(--color-white);
+  color: var(--color-ink);
   font-size: 14.4px;
   font-weight: 600;
   transition: transform var(--duration-fast) var(--ease-atomus);
@@ -1074,8 +1076,59 @@ select {
 
 .preview-cta--secondary {
   background-color: transparent;
-  border: 1.5px solid #4d5360;
+  border: 1.5px solid #7b8499;
   color: var(--color-white);
+}
+
+/* Scene 3C: Creative coding & live demos */
+.demos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-inline);
+  max-width: 1382px;
+  margin-inline: auto;
+}
+
+.demo-card {
+  background-color: var(--color-preview);
+  border: 1px solid var(--color-preview-line);
+  border-radius: var(--radius-editor);
+  padding: 36px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.demo-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-card-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--color-white);
+}
+
+.demo-card-summary {
+  margin: 10px 0 0;
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: #d6dce8;
+  max-width: 56ch;
+}
+
+.demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 /* Scene 4: Alternating capability spread */
@@ -1120,12 +1173,20 @@ select {
 
 .feature-slab--coral {
   background-color: var(--color-coral);
-  color: var(--color-white);
+  color: var(--color-canvas);
+}
+
+.feature-slab--coral .feature-title {
+  color: var(--color-canvas);
 }
 
 .feature-slab--electric {
   background-color: var(--color-electric);
-  color: var(--color-white);
+  color: var(--color-ink);
+}
+
+.feature-slab--electric .feature-title {
+  color: var(--color-ink);
 }
 
 /* Scene 5: Monumental number set piece */
@@ -1396,7 +1457,8 @@ select {
     margin-bottom: -12px;
   }
 
-  .editor-duet {
+  .editor-duet,
+  .demos-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1517,7 +1579,8 @@ select {
   }
 
   .editor-panel,
-  .preview-stage {
+  .preview-stage,
+  .demo-card {
     padding: 24px 20px;
   }
 
@@ -1594,5 +1657,19 @@ select {
 
   .lens-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

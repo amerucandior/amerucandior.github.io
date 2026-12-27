@@ -31,8 +31,8 @@
   --color-preview-muted: #a6aec0;
 
   /* Typography */
-  --font-sans: "Ppneuemontreal", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-serif: "Ppneueworld", "Bodoni Moda", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Bodoni Moda", Georgia, serif;
 
   /* Spacing */
   --space-seam: 7.2px;
