@@ -189,7 +189,7 @@ function checkPagesConfig() {
     pass(".nojekyll present at repository root");
   }
 
-  const requiredFiles = ["robots.txt", "sitemap.xml", "llms.txt", "assets/og-image.png"];
+  const requiredFiles = ["robots.txt", "sitemap.xml", "llms.txt", "assets/og-image.png", "assets/Ian_Mwirigi_CV.pdf"];
   for (const rel of requiredFiles) {
     if (!fs.existsSync(path.join(REPO_ROOT, rel))) {
       fail(`Missing SEO/discovery asset: ${rel}`);

@@ -19,6 +19,7 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".pdf": "application/pdf",
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
   ".json": "application/json; charset=utf-8"
@@ -61,6 +62,7 @@ async function runHttpProbes(baseUrl) {
     { p: "/scripts/app.js", type: "javascript", nonEmpty: true },
     { p: "/assets/favicon.svg", type: "image/svg+xml", nonEmpty: true },
     { p: "/assets/og-image.png", type: "image/png", nonEmpty: true },
+    { p: "/assets/Ian_Mwirigi_CV.pdf", type: "application/pdf", nonEmpty: true },
     { p: "/robots.txt", type: "text/plain", nonEmpty: true },
     { p: "/sitemap.xml", type: "application/xml", nonEmpty: true },
     { p: "/llms.txt", type: "text/plain", nonEmpty: true },
@@ -421,6 +423,8 @@ async function main() {
           hasNetlens: html.includes("netlens"),
           hasDeadFontDecl: getComputedStyle(document.documentElement).getPropertyValue("--font-sans").includes("Ppneuemontreal"),
           demoLinks: Array.from(document.querySelectorAll("#demos a")).map((a) => a.href),
+          heroActionHrefs: Array.from(document.querySelectorAll(".hero-actions a")).map((a) => a.getAttribute("href") || ""),
+          proofRow2: (document.querySelectorAll(".inclusions-stack .inclusion")[1]?.textContent || "").replace(/\\s+/g, " ").trim(),
           contrast: {
             footerCredit: ratio(".footer-credit", "body"),
             coralBody: ratio(".feature-slab--coral .body", ".feature-slab--coral"),
@@ -440,6 +444,17 @@ async function main() {
     assert(!a11ySeo.hasNetlens, "Zero netlens references remain in rendered DOM");
     assert(!a11ySeo.hasDeadFontDecl, "No dead Ppneuemontreal declaration in --font-sans");
     assert(a11ySeo.demoLinks.length === 4, `Creative coding shelf exposes 4 demo/source links (got ${a11ySeo.demoLinks.length})`);
+    assert(
+      a11ySeo.heroActionHrefs.length === 3 &&
+        a11ySeo.heroActionHrefs.some((h) => h.includes("assets/Ian_Mwirigi_CV.pdf")),
+      `Hero actions expose 3 links including CV PDF (got ${a11ySeo.heroActionHrefs.join(", ")})`
+    );
+    assert(
+      !a11ySeo.proofRow2.includes("76 + 154 backend tests") &&
+        a11ySeo.proofRow2.includes("SAF replay") &&
+        a11ySeo.proofRow2.includes("multi-subsidiary RBAC"),
+      `Proof row #2 updated without raw test counts: "${a11ySeo.proofRow2}"`
+    );
     for (const [k, v] of Object.entries(a11ySeo.contrast)) {
       assert(v >= 4.5, `WCAG AA contrast ${k}: ${v}:1 >= 4.5:1`);
     }
