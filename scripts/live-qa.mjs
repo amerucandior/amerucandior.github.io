@@ -19,6 +19,8 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".json": "application/json; charset=utf-8"
 };
 
@@ -58,6 +60,10 @@ async function runHttpProbes(baseUrl) {
     { p: "/styles/atomus.css", type: "text/css", nonEmpty: true },
     { p: "/scripts/app.js", type: "javascript", nonEmpty: true },
     { p: "/assets/favicon.svg", type: "image/svg+xml", nonEmpty: true },
+    { p: "/assets/og-image.png", type: "image/png", nonEmpty: true },
+    { p: "/robots.txt", type: "text/plain", nonEmpty: true },
+    { p: "/sitemap.xml", type: "application/xml", nonEmpty: true },
+    { p: "/llms.txt", type: "text/plain", nonEmpty: true },
     { p: "/.nojekyll", type: "application/octet-stream", nonEmpty: false }
   ];
 
@@ -374,7 +380,7 @@ async function main() {
         return { initialCount, initialTitle, publicCount, firstPublicHref, fintechPublicCount, fintechPublicTitle, proofVisible, flowHidden, flowRestored, proofHiddenAgain };
       })()`
     );
-    assert(inspectorResult.initialCount === 9, `Initial inspector option count is ${inspectorResult.initialCount}`);
+    assert(inspectorResult.initialCount === 10, `Initial inspector option count is ${inspectorResult.initialCount}`);
     assert(inspectorResult.publicCount === 4, `Public-only filter narrowed options to ${inspectorResult.publicCount}`);
     assert(
       inspectorResult.firstPublicHref.startsWith("https://github.com/amerucandior/"),
@@ -382,6 +388,61 @@ async function main() {
     );
     assert(inspectorResult.fintechPublicCount === 1, `Public fintech filter narrowed to ${inspectorResult.fintechPublicCount} (${inspectorResult.fintechPublicTitle})`);
     assert(inspectorResult.proofVisible && inspectorResult.flowHidden && inspectorResult.flowRestored && inspectorResult.proofHiddenAgain, "Lens toggle swapped flow diagram and proof/stack panel computed display cleanly");
+
+    // Semantic h1, SEO metadata, dead-link absence, and WCAG AA contrast assertions
+    const a11ySeo = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const parseRgb = (s) => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+        const lum = ([r, g, b]) => {
+          const ch = [r, g, b].map((v) => {
+            const n = v / 255;
+            return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+          });
+          return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+        };
+        const ratio = (sel, bgSel) => {
+          const fg = parseRgb(getComputedStyle(document.querySelector(sel)).color);
+          const bgEl = bgSel ? document.querySelector(bgSel) : document.querySelector(sel);
+          const bg = parseRgb(getComputedStyle(bgEl).backgroundColor);
+          const l1 = lum(fg), l2 = lum(bg);
+          return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+        };
+        const fonts = Array.from(document.fonts).map((f) => f.family);
+        const html = document.documentElement.outerHTML;
+        return {
+          h1Text: document.querySelector("h1")?.textContent?.replace(/\\s+/g, " ").trim(),
+          h1HasSvg: Boolean(document.querySelector("h1 svg")),
+          hasCanonical: Boolean(document.querySelector("link[rel='canonical']")),
+          hasOgImage: Boolean(document.querySelector("meta[property='og:image']")),
+          hasTwitterCard: Boolean(document.querySelector("meta[name='twitter:card']")),
+          hasJsonLd: Boolean(document.querySelector("script[type='application/ld+json']")),
+          hasNetlens: html.includes("netlens"),
+          hasDeadFontDecl: getComputedStyle(document.documentElement).getPropertyValue("--font-sans").includes("Ppneuemontreal"),
+          demoLinks: Array.from(document.querySelectorAll("#demos a")).map((a) => a.href),
+          contrast: {
+            footerCredit: ratio(".footer-credit", "body"),
+            coralBody: ratio(".feature-slab--coral .body", ".feature-slab--coral"),
+            coralBtn: ratio(".toy-btn--coral", ".toy-btn--coral"),
+            greenBtn: ratio(".toy-btn--green", ".toy-btn--green"),
+            electricBody: ratio(".feature-slab--electric .body", ".feature-slab--electric"),
+            blueBtn: ratio(".toy-btn--blue", ".toy-btn--blue"),
+            previewCta: ratio(".demo-card .preview-cta", ".demo-card .preview-cta")
+          },
+          loadedFontsCount: fonts.length
+        };
+      })()`
+    );
+    assert(a11ySeo.h1Text === "Ship real fintech systems.", `Clean h1 text is "${a11ySeo.h1Text}"`);
+    assert(!a11ySeo.h1HasSvg, "No <svg> nested inside <h1>");
+    assert(a11ySeo.hasCanonical && a11ySeo.hasOgImage && a11ySeo.hasTwitterCard && a11ySeo.hasJsonLd, "Canonical, OG image, Twitter card, and JSON-LD present");
+    assert(!a11ySeo.hasNetlens, "Zero netlens references remain in rendered DOM");
+    assert(!a11ySeo.hasDeadFontDecl, "No dead Ppneuemontreal declaration in --font-sans");
+    assert(a11ySeo.demoLinks.length === 4, `Creative coding shelf exposes 4 demo/source links (got ${a11ySeo.demoLinks.length})`);
+    for (const [k, v] of Object.entries(a11ySeo.contrast)) {
+      assert(v >= 4.5, `WCAG AA contrast ${k}: ${v}:1 >= 4.5:1`);
+    }
 
     // Multi-viewport zero horizontal overflow check
     const viewports = [

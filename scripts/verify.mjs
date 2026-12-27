@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const DOCK_ROOT = "/home/ian/code/nexus/projects/portfolio-notes";
+const DOCK_ROOT = process.env.PORTFOLIO_DOCK_ROOT || "";
 
 const SKIP_DIRS = new Set([".git", "node_modules", ".qa-artifacts", "_site"]);
 const TEXT_EXTS = new Set([".html", ".css", ".js", ".mjs", ".md", ".yml", ".yaml", ".svg", ".txt", ".json"]);
@@ -189,6 +189,15 @@ function checkPagesConfig() {
     pass(".nojekyll present at repository root");
   }
 
+  const requiredFiles = ["robots.txt", "sitemap.xml", "llms.txt", "assets/og-image.png"];
+  for (const rel of requiredFiles) {
+    if (!fs.existsSync(path.join(REPO_ROOT, rel))) {
+      fail(`Missing SEO/discovery asset: ${rel}`);
+    } else {
+      pass(`Found ${rel}`);
+    }
+  }
+
   if (!fs.existsSync(workflow)) {
     fail("Missing .github/workflows/pages.yml");
     return;
@@ -199,7 +208,10 @@ function checkPagesConfig() {
     "actions/configure-pages@v5",
     "actions/upload-pages-artifact@v3",
     "actions/deploy-pages@v4",
-    "cp scripts/app.js _site/scripts/app.js"
+    "cp scripts/app.js _site/scripts/app.js",
+    "robots.txt",
+    "sitemap.xml",
+    "llms.txt"
   ];
   let bad = 0;
   for (const snippet of requiredSnippets) {
@@ -212,10 +224,10 @@ function checkPagesConfig() {
 }
 
 scanTextPolicies(REPO_ROOT, "portfolio-repo");
-if (fs.existsSync(DOCK_ROOT)) {
+if (DOCK_ROOT && fs.existsSync(DOCK_ROOT)) {
   scanTextPolicies(DOCK_ROOT, "nexus-portfolio-dock");
 } else {
-  checks.push("SKIP: nexus-portfolio-dock not present in this environment (CI)");
+  checks.push("SKIP: nexus-portfolio-dock not configured in this environment");
 }
 checkAtomusTokens();
 checkHtmlLinksAndEmoji();

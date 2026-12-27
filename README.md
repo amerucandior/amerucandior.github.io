@@ -33,12 +33,12 @@ python3 -m http.server 4173
 
 ## GitHub Pages Deployment
 
-`.nojekyll` disables Jekyll processing at the root, and `.github/workflows/pages.yml` runs `node scripts/verify.mjs` before packaging only the public static site (`index.html`, `.nojekyll`, `assets/`, `styles/`, `scripts/app.js`) into `_site/` for `actions/deploy-pages@v4`.
+`.nojekyll` disables Jekyll processing at the root, and `.github/workflows/pages.yml` runs `node scripts/verify.mjs` before packaging only the public static site (`index.html`, `.nojekyll`, `robots.txt`, `sitemap.xml`, `llms.txt`, `assets/`, `styles/`, `scripts/app.js`) into `_site/` for `actions/deploy-pages@v4`.
 
 Enable Pages in GitHub repository settings under **Settings -> Pages -> Build and deployment -> Source: GitHub Actions**.
 
 ## Privacy & Boundaries
 
-- Public contact channels only (`ianmwirigi@outlook.com`, GitHub, LinkedIn). Personal phone numbers are blocked by `scripts/verify.mjs`.
+- Public contact channels only (`ianmwirigi@outlook.com`, GitHub, LinkedIn). Personal phone numbers are blocked by `scripts/verify.mjs`. Local vault policy scans are opt-in via `PORTFOLIO_DOCK_ROOT`.
 - Enterprise descriptions stay strictly at public CV level with zero internal hostnames, credentials, or undisclosed client details.
 - Private and enterprise repositories render honest private badges instead of dead GitHub links.
