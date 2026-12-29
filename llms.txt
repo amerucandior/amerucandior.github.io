@@ -15,6 +15,11 @@
 - [Ranchr](https://github.com/amerucandior/ranchr): Full-stack livestock marketplace with Java 25 Spring Modulith API, Angular 22.2.0 client, STOMP/SockJS WebSockets, KYC/OTP, Cloudinary uploads, and Africa's Talking SMS.
 - [Nouri Storefront](https://github.com/amerucandior/naomi-foods): Next.js 16 App Router storefront with Zustand cart, cookie-gated admin CRUD, M-Pesa Daraja STK Push, Supabase persistence, and Vitest tests.
 
+## Writing
+- [Writing Index](https://amerucandior.github.io/writing/): Long-form engineering write-ups tied to public repositories and measured verification receipts.
+- [Why Blind Auto-Reversal Loses Money on Payment Timeouts](https://amerucandior.github.io/writing/payment-switch-timeouts/): Architecture and failure-mode deep dive on Payment Switch Sandbox (Java 25, Spring Boot 4, Spring Modulith, PostgreSQL 17), covering integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED SAF outbox, SUSPENSE_HOLD over blind refunds, dual-mode mTLS + HMAC-SHA256 callbacks, 5-way EOD reconciliation, containerized k6 benchmark (99.98 RPS, p95 23.05 ms, p99 34.07 ms, 0.00% errors), and STRIDE residual risks.
+- [Testing an LLM Pipeline Like a Payment System](https://amerucandior.github.io/writing/testing-llm-pipelines/): Engineering deep dive on Job Tracker Agent (Python 3.13, Pydantic, pytest), covering delimiter-escaped `<untrusted_email>` prompt-injection boundaries, monotonic deterministic 0.80 review gating, provider-agnostic token/cost telemetry, and a $0 deterministic offline replay eval harness (40 synthetic emails, 8/8 strict gates, 100.0% injection containment across 9 adversarial cases, replay fixtures rather than live cloud LLM benchmarks).
+
 ## Live Demos
 - [Lumen](https://amerucandior.github.io/lumen/) ([source](https://github.com/amerucandior/lumen)): Interactive 120,000-star WebGL 2 particle galaxy with custom shaders and live ECG trace.
 - [Karibu Kenya](https://amerucandior.github.io/karibu-kenya/) ([source](https://github.com/amerucandior/karibu-kenya)): Single-file animated HTML5 Canvas scene of Mt Kenya, the Great Migration, and a Jamhuri Day countdown.

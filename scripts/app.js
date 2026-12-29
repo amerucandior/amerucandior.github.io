@@ -38,7 +38,8 @@ const SYSTEMS = [
       { title: "EOD Recon & OTel", sub: "5-class CSV + k6 proof", accent: "#19a97b" }
     ],
     links: [
-      { label: "View GitHub repo", url: "https://github.com/amerucandior/payment-switch-sandbox", primary: true }
+      { label: "View GitHub repo", url: "https://github.com/amerucandior/payment-switch-sandbox", primary: true },
+      { label: "Read write-up", url: "./writing/payment-switch-timeouts/", primary: false }
     ]
   },
   {
@@ -80,7 +81,8 @@ const SYSTEMS = [
       { title: "SQLite & Notion", sub: "Idempotent timeline", accent: "#19a97b" }
     ],
     links: [
-      { label: "View GitHub repo", url: "https://github.com/amerucandior/job-tracker-agent", primary: true }
+      { label: "View GitHub repo", url: "https://github.com/amerucandior/job-tracker-agent", primary: true },
+      { label: "Read write-up", url: "./writing/testing-llm-pipelines/", primary: false }
     ]
   },
   {
@@ -531,8 +533,10 @@ function initInspector() {
       for (const link of active.links) {
         const a = document.createElement("a");
         a.href = link.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
+        if (link.url.startsWith("http://") || link.url.startsWith("https://")) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        }
         a.className = link.primary ? "preview-cta" : "preview-cta preview-cta--secondary";
         a.textContent = link.label;
         linksEl.appendChild(a);

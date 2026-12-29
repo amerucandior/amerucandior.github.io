@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Why Blind Auto-Reversal Loses Money on Payment Timeouts - Ian Mwirigi</title>
+  <meta name="description" content="Building a synthetic-data regulated payment switch in Java 25, Spring Boot 4, and PostgreSQL 17 with integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED SAF outbox, SUSPENSE_HOLD, mTLS + HMAC callbacks, and 5-way EOD reconciliation.">
+  <link rel="canonical" href="https://amerucandior.github.io/writing/payment-switch-timeouts/">
+  <meta property="og:title" content="Why Blind Auto-Reversal Loses Money on Payment Timeouts">
+  <meta property="og:description" content="Building a synthetic-data regulated payment switch in Java 25, Spring Boot 4, and PostgreSQL 17: double-entry accounting, SKIP LOCKED SAF outbox, SUSPENSE_HOLD, mTLS + HMAC callbacks, and k6 benchmarks.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://amerucandior.github.io/writing/payment-switch-timeouts/">
+  <meta property="og:image" content="https://amerucandior.github.io/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Why Blind Auto-Reversal Loses Money on Payment Timeouts by Ian Mwirigi">
+  <meta property="article:published_time" content="2026-12-29T00:00:00+03:00">
+  <meta property="article:author" content="Ian Mwirigi">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Why Blind Auto-Reversal Loses Money on Payment Timeouts">
+  <meta name="twitter:description" content="Synthetic-data regulated payment switch in Java 25, Spring Boot 4, and PostgreSQL 17: SUSPENSE_HOLD over blind refunds, SKIP LOCKED SAF, mTLS + HMAC, and k6 proof.">
+  <meta name="twitter:image" content="https://amerucandior.github.io/assets/og-image.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "TechArticle",
+          "@id": "https://amerucandior.github.io/writing/payment-switch-timeouts/#article",
+          "headline": "Why Blind Auto-Reversal Loses Money on Payment Timeouts",
+          "alternativeHeadline": "Building a synthetic-data regulated payment switch in Java 25, Spring Boot 4, and PostgreSQL 17",
+          "description": "How a synthetic-data Java 25, Spring Boot 4, and PostgreSQL 17 payment switch models double-entry accounting, payload-bound idempotency, SKIP LOCKED Store-and-Forward recovery, SUSPENSE_HOLD over blind auto-reversal, dual-mode mTLS + HMAC-SHA256 callbacks, and 5-way EOD clearing reconciliation.",
+          "image": "https://amerucandior.github.io/assets/og-image.png",
+          "datePublished": "2026-12-29",
+          "dateModified": "2026-12-29",
+          "wordCount": 2269,
+          "inLanguage": "en",
+          "proficiencyLevel": "Expert",
+          "dependencies": "Java 25, Spring Boot 4, Spring Modulith 2.0.5, PostgreSQL 17, Flyway, Docker, k6",
+          "keywords": [
+            "payment switch",
+            "double-entry ledger",
+            "idempotency",
+            "Store-and-Forward",
+            "PostgreSQL SKIP LOCKED",
+            "SUSPENSE_HOLD",
+            "mTLS",
+            "HMAC-SHA256",
+            "EOD reconciliation",
+            "Java 25",
+            "Spring Modulith"
+          ],
+          "author": {
+            "@type": "Person",
+            "name": "Ian Mwirigi",
+            "url": "https://amerucandior.github.io/",
+            "sameAs": [
+              "https://github.com/amerucandior",
+              "https://www.linkedin.com/in/ian-mwirigi-27939821a/"
+            ]
+          },
+          "publisher": {
+            "@type": "Person",
+            "name": "Ian Mwirigi",
+            "url": "https://amerucandior.github.io/"
+          },
+          "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": "https://amerucandior.github.io/writing/payment-switch-timeouts/"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://amerucandior.github.io/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Writing",
+              "item": "https://amerucandior.github.io/writing/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Why Blind Auto-Reversal Loses Money on Payment Timeouts",
+              "item": "https://amerucandior.github.io/writing/payment-switch-timeouts/"
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles/tokens.css">
+  <link rel="stylesheet" href="../../styles/writing.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="writing-header">
+    <div class="writing-frame writing-header-inner">
+      <a class="writing-brand" href="../../" aria-label="Ian Mwirigi portfolio home">
+        <svg width="38" height="38" viewBox="0 0 64 64" role="img" aria-hidden="true">
+          <rect width="64" height="64" rx="18" fill="#1e1f24"/>
+          <path d="M12 34 H52 A20 20 0 0 1 12 34 Z" fill="#ff5b51"/>
+          <rect x="17" y="16" width="6" height="22" rx="3" fill="#ffffff"/>
+          <path d="M29 38 V19 a3 3 0 0 1 5.2 -2 l5.3 6.2 l5.3 -6.2 a3 3 0 0 1 5.2 2 V38 h-5.5 V26.8 l-3.1 3.6 a2.5 2.5 0 0 1 -3.8 0 l-3.1 -3.6 V38 Z" fill="#ffffff"/>
+          <circle cx="20" cy="48" r="4.5" fill="#ffd951"/>
+        </svg>
+        <span class="writing-wordmark">Ian Mwirigi</span>
+      </a>
+      <nav class="writing-nav" aria-label="Primary navigation">
+        <a class="writing-nav-link" href="../../">Portfolio</a>
+        <a class="writing-nav-link" href="../">Writing</a>
+        <a class="writing-nav-link" href="https://github.com/amerucandior/payment-switch-sandbox" target="_blank" rel="noopener noreferrer">Repository</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="writing-main">
+    <div class="writing-frame">
+      <nav aria-label="Breadcrumb">
+        <ol class="breadcrumbs">
+          <li><a href="../../">Portfolio</a></li>
+          <li><a href="../">Writing</a></li>
+          <li aria-current="page">Payment Switch Timeouts</li>
+        </ol>
+      </nav>
+
+      <article>
+        <header class="article-header">
+          <h1 class="article-title">Why Blind Auto-Reversal Loses Money on Payment Timeouts</h1>
+          <p class="article-subtitle">
+            Building a synthetic-data regulated payment switch in Java 25, Spring Boot 4, and PostgreSQL 17
+          </p>
+          <div class="article-meta">
+            <span>Published <time datetime="2026-12-29">2026-12-29</time></span>
+            <span>10 min read</span>
+            <span>Repository: <a href="https://github.com/amerucandior/payment-switch-sandbox" target="_blank" rel="noopener noreferrer">github.com/amerucandior/payment-switch-sandbox</a> (MIT, 100% synthetic data)</span>
+          </div>
+        </header>
+
+        <nav class="article-toc" aria-label="Article sections">
+          <p class="article-toc-title">Sections</p>
+          <ol class="article-toc-list">
+            <li><a href="#architecture">Architecture at a Glance</a></li>
+            <li><a href="#double-entry-ledger">Integer-Cent Double-Entry Ledger</a></li>
+            <li><a href="#payload-idempotency">Payload-Bound Idempotency</a></li>
+            <li><a href="#saf-outbox">Store-and-Forward (SAF) Outbox Over Kafka</a></li>
+            <li><a href="#mtls-hmac-callbacks">Dual-Mode mTLS + HMAC-SHA256 Callbacks</a></li>
+            <li><a href="#eod-reconciliation">Five-Way EOD Clearing Reconciliation</a></li>
+            <li><a href="#k6-benchmark">Containerized k6 Benchmark</a></li>
+            <li><a href="#security-residual-risks">Security Model &amp; Honest Residual Risks</a></li>
+            <li><a href="#run-it-yourself">Run It Yourself</a></li>
+          </ol>
+        </nav>
+
+        <div class="article-body">
+          <p>
+            Most payment API demos stop at the happy path: accept a JSON payload, subtract from a <code>balance</code> column, call a downstream endpoint inside <code>@Transactional</code>, and return <code>200 OK</code>.
+          </p>
+          <p>
+            That breaks in real payment rails the first time an acquirer hangs past your read timeout.
+          </p>
+          <p>
+            Suppose you send a transfer request to a downstream switch or acquirer and get a <code>504 Gateway Timeout</code> (or a dropped TCP socket). You now have one fact and one unknown: you know you did not receive a response, and you do <strong>not</strong> know whether the acquirer actually committed and settled the transfer. If your retry worker exhausts attempts and blindly posts a refund back to the merchant's balance, you have created a classic double-payment vulnerability. The merchant gets their money back while the beneficiary also gets paid.
+          </p>
+          <p>
+            I built <strong>Payment Switch Sandbox</strong> as a public, 100% synthetic-data reference implementation to model the exact failure modes that matter on regulated payment rails: double-entry accounting, payload-bound idempotency, Store-and-Forward (SAF) outbox recovery, <code>SUSPENSE_HOLD</code> instead of blind refunds, dual-mode mTLS + HMAC callbacks, 5-way end-of-day (EOD) clearing reconciliation, and supply-chain hardening.
+          </p>
+
+          <h2 id="architecture">Architecture at a Glance</h2>
+
+          <figure class="diagram-figure">
+            <div class="diagram-scroll">
+              <svg class="diagram-svg" viewBox="0 0 960 480" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+                <title id="arch-svg-title">Payment Switch Sandbox architecture flowchart</title>
+                <desc id="arch-svg-desc">Merchant or k6 sends X-API-Key and Idempotency-Key requests, Clearing Operator sends OPERATOR X-API-Key requests, and WireMock Synthetic Acquirer sends mTLS + HMAC-SHA256 + Nonce callbacks to the Payment Switch (Java 25 / Spring Modulith). The switch connects to PostgreSQL 17 + Flyway V1-V5 via ACID transactions with FOR UPDATE and SKIP LOCKED, dispatches outbound HTTP outside transactions with 2s connect and 5s read timeouts to WireMock Synthetic Acquirer, performs path-confined CSV reads from the Local SFTP-Drop Directory, and emits OTLP and /actuator/prometheus telemetry to Jaeger, Prometheus, and Grafana.</desc>
+                <defs>
+                  <marker id="arrow-solid" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+                    <path d="M0 0.5 L8.5 4.5 L0 8.5 Z" fill="#9aa4b8"/>
+                  </marker>
+                  <marker id="arrow-accent" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+                    <path d="M0 0.5 L8.5 4.5 L0 8.5 Z" fill="#bea9f8"/>
+                  </marker>
+                  <marker id="arrow-dashed" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+                    <path d="M0 0.5 L8.5 4.5 L0 8.5 Z" fill="#7b8499"/>
+                  </marker>
+                </defs>
+
+                <rect x="0" y="0" width="960" height="480" rx="14" fill="#121212"/>
+
+                <!-- Edges -->
+                <!-- Merchant -> Switch -->
+                <path d="M 224 72 H 316 V 192 H 356" fill="none" stroke="#9aa4b8" stroke-width="2" marker-end="url(#arrow-solid)"/>
+                <text x="292" y="48" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">X-API-Key +</text>
+                <text x="292" y="63" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Idempotency-Key</text>
+
+                <!-- Operator -> Switch -->
+                <path d="M 224 234 H 356" fill="none" stroke="#9aa4b8" stroke-width="2" marker-end="url(#arrow-solid)"/>
+                <text x="290" y="222" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">X-API-Key</text>
+                <text x="290" y="252" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">(OPERATOR)</text>
+
+                <!-- Acquirer -> Switch (Inbound Callback) -->
+                <path d="M 224 378 H 392 V 320" fill="none" stroke="#bea9f8" stroke-width="2" marker-end="url(#arrow-accent)"/>
+                <text x="304" y="352" text-anchor="middle" fill="#e6defd" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">mTLS + HMAC-SHA256</text>
+                <text x="304" y="368" text-anchor="middle" fill="#e6defd" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">+ Nonce</text>
+
+                <!-- Switch -> Acquirer (Outbound HTTP) -->
+                <path d="M 432 312 V 418 H 232" fill="none" stroke="#9aa4b8" stroke-width="2" marker-end="url(#arrow-solid)"/>
+                <text x="334" y="438" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Outbound HTTP (2s/5s, outside Tx)</text>
+
+                <!-- Switch -> PostgreSQL -->
+                <path d="M 596 192 H 640 V 75 H 728" fill="none" stroke="#9aa4b8" stroke-width="2" marker-end="url(#arrow-solid)"/>
+                <text x="664" y="48" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">ACID Tx / FOR UPDATE</text>
+                <text x="664" y="64" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">/ SKIP LOCKED</text>
+
+                <!-- Switch -> SFTP Drop -->
+                <path d="M 596 234 H 728" fill="none" stroke="#9aa4b8" stroke-width="2" marker-end="url(#arrow-solid)"/>
+                <text x="662" y="222" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Path-Confined</text>
+                <text x="662" y="252" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">CSV Read</text>
+
+                <!-- Switch -.-> Observability -->
+                <path d="M 540 312 V 400 H 728" fill="none" stroke="#7b8499" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-dashed)"/>
+                <text x="636" y="388" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">OTLP +</text>
+                <text x="636" y="418" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">/actuator/prometheus</text>
+
+                <!-- Nodes: Column 1 -->
+                <g>
+                  <rect x="20" y="32" width="204" height="80" rx="16" fill="#18191f" stroke="#ff5b51" stroke-width="2"/>
+                  <text x="122" y="67" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14.5" font-weight="600">Merchant / k6</text>
+                  <text x="122" y="88" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="12" font-weight="500">API caller &amp; load harness</text>
+                </g>
+
+                <g>
+                  <rect x="20" y="194" width="204" height="80" rx="16" fill="#18191f" stroke="#ffd951" stroke-width="2"/>
+                  <text x="122" y="229" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14.5" font-weight="600">Clearing Operator</text>
+                  <text x="122" y="250" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="12" font-weight="500">Resolve &amp; EOD trigger</text>
+                </g>
+
+                <g>
+                  <rect x="20" y="356" width="204" height="88" rx="16" fill="#18191f" stroke="#bea9f8" stroke-width="2"/>
+                  <text x="122" y="388" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14" font-weight="600">WireMock Synthetic</text>
+                  <text x="122" y="407" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14" font-weight="600">Acquirer</text>
+                  <text x="122" y="427" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Downstream rail + callbacks</text>
+                </g>
+
+                <!-- Node: Center Payment Switch -->
+                <g>
+                  <rect x="364" y="156" width="232" height="156" rx="20" fill="#1b2236" stroke="#2172ff" stroke-width="2.5"/>
+                  <circle cx="390" cy="182" r="5" fill="#2172ff"/>
+                  <text x="404" y="186" fill="#dbe8ff" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.08em">MODULAR MONOLITH</text>
+                  <text x="480" y="218" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="17.5" font-weight="600">Payment Switch</text>
+                  <text x="480" y="242" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">Java 25 / Spring Modulith</text>
+                  <text x="480" y="268" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">shared · ledger · payment</text>
+                  <text x="480" y="287" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">saf · callback · reconciliation</text>
+                </g>
+
+                <!-- Nodes: Column 3 -->
+                <g>
+                  <rect x="736" y="32" width="204" height="86" rx="16" fill="#18191f" stroke="#19a97b" stroke-width="2"/>
+                  <text x="838" y="65" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14.5" font-weight="600">PostgreSQL 17</text>
+                  <text x="838" y="85" text-anchor="middle" fill="#d6dce8" font-family="Inter, sans-serif" font-size="12" font-weight="500">Flyway V1-V5</text>
+                  <text x="838" y="103" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Ledger, Idempotency, SAF</text>
+                </g>
+
+                <g>
+                  <rect x="736" y="194" width="204" height="80" rx="16" fill="#18191f" stroke="#ffd951" stroke-width="2"/>
+                  <text x="838" y="229" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14.5" font-weight="600">Local SFTP-Drop</text>
+                  <text x="838" y="250" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="12" font-weight="500">Clearing CSV Directory</text>
+                </g>
+
+                <g>
+                  <rect x="736" y="356" width="204" height="88" rx="16" fill="#18191f" stroke="#7b8499" stroke-width="1.8" stroke-dasharray="6 4"/>
+                  <text x="838" y="388" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14" font-weight="600">Jaeger + Prometheus</text>
+                  <text x="838" y="407" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="14" font-weight="600">+ Grafana</text>
+                  <text x="838" y="427" text-anchor="middle" fill="#a6aec0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Traces &amp; runtime metrics</text>
+                </g>
+              </svg>
+            </div>
+            <figcaption class="diagram-caption">
+              Request, callback, outbox, clearing, and observability topology for Payment Switch Sandbox. Outbound HTTP calls to the acquirer always execute outside PostgreSQL transactions.
+            </figcaption>
+          </figure>
+
+          <p>
+            Why a modular monolith (<code>Spring Modulith 2.0.5</code>) instead of five microservices? In v1, all six modules (<code>shared</code>, <code>ledger</code>, <code>payment</code>, <code>saf</code>, <code>callback</code>, <code>reconciliation</code>) share strict ACID boundaries in PostgreSQL 17. <code>ModulithArchitectureTest</code> enforces acyclic package encapsulation without paying network-hop latency or dual-write failure overhead before scale forces a split.
+          </p>
+
+          <h2 id="double-entry-ledger">1. Integer-Cent Double-Entry Ledger (No Floating Point, No Overdrafts)</h2>
+          <p>
+            Mutable <code>balance</code> columns lose history and floating-point math leaks pennies. In <code>V2__create_double_entry_ledger.sql</code>, every account uses integer minor units (<code>BIGINT</code>) with an explicit ISO 4217 allowlist (<code>KES</code>, <code>USD</code>, <code>EUR</code>):
+          </p>
+
+          <div class="code-block">
+            <div class="code-block-head">
+              <span>SQL</span>
+              <span>V2__create_double_entry_ledger.sql</span>
+            </div>
+            <pre><code>CREATE TABLE ledger_postings (
+    id UUID PRIMARY KEY,
+    journal_entry_id UUID NOT NULL REFERENCES journal_entries(id) ON DELETE RESTRICT,
+    ledger_account_id UUID NOT NULL REFERENCES ledger_accounts(id) ON DELETE RESTRICT,
+    direction VARCHAR(8) NOT NULL CHECK (direction IN ('DEBIT', 'CREDIT')),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor &gt; 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);</code></pre>
+          </div>
+
+          <p>Three invariants protect every posting:</p>
+          <ul>
+            <li><strong>Balanced journals</strong>: every <code>journal_entries</code> row (<code>FUNDING</code>, <code>RESERVE</code>, <code>SETTLEMENT</code>, <code>REVERSAL</code>) enforces <code>sum(debits) == sum(credits)</code>.</li>
+            <li><strong>Append-only audit trail</strong>: <code>ON DELETE RESTRICT</code> across foreign keys from <code>V1</code> through <code>V5</code> prevents silent deletion of financial history.</li>
+            <li><strong>Deterministic row locking</strong>: <code>JdbcLedgerRepository.postBalancedEntry</code> locks all involved <code>ledger_accounts</code> rows in ascending UUID order (<code>ORDER BY id ASC FOR UPDATE</code>), uses <code>Math.addExact</code> to catch overflow, and backs it with <code>chk_ledger_balance_non_negative</code> in SQL.</li>
+          </ul>
+          <p>
+            <strong>Concurrency proof (<code>LedgerConcurrencyIntegrationTest</code>)</strong>: 10 concurrent threads each trying to spend <code>30,000</code> USD against a <code>100,000</code> USD operating balance produce <strong>exactly 3 accepted transfers, 7 <code>INSUFFICIENT_FUNDS</code> rejections, and 0 overdrafts</strong>.
+          </p>
+
+          <h2 id="payload-idempotency">2. Payload-Bound Idempotency (Not Key-Only)</h2>
+          <p>
+            Key-only idempotency checks let a caller retry <code>Idempotency-Key: abc-123</code> with a higher amount or different beneficiary and silently return the original <code>202</code> response, hiding tampering or client bugs.
+          </p>
+          <p>
+            In <code>V3__create_payments_and_idempotency.sql</code>, idempotency is scoped per merchant and endpoint and bound to a canonical SHA-256 hash of the request payload:
+          </p>
+          <ul>
+            <li><strong>Exact retry after completion</strong>: returns the stored <code>202</code> replay with zero duplicate debit or outbox row.</li>
+            <li><strong>Concurrent in-flight duplicate</strong>: returns <code>409 IDEMPOTENCY_IN_FLIGHT</code> via short <code>REQUIRES_NEW</code> lock records.</li>
+            <li><strong>Same key, different payload</strong>: returns <code>422 IDEMPOTENCY_PAYLOAD_MISMATCH</code>.</li>
+            <li><strong>Cross-merchant isolation</strong>: <code>UNIQUE (merchant_id, endpoint, idempotency_key)</code> keeps two merchants using the same key completely isolated. Queries for <code>GET /v1/payments/{transferId}</code> scope by <code>merchant_id</code> and return <code>404</code> on foreign IDs to avoid leaking transfer existence.</li>
+          </ul>
+
+          <h2 id="saf-outbox">3. Store-and-Forward (SAF) Outbox Over Kafka</h2>
+          <p>
+            I wrote <a href="https://github.com/amerucandior/payment-switch-sandbox/blob/main/docs/adr/0002-postgres-transactional-outbox-saf-over-kafka.md" target="_blank" rel="noopener noreferrer">ADR-0002</a> explicitly rejecting Kafka/Redpanda for v1. Even if you put a broker in front of an acquirer, you still need a transactional outbox to avoid dual-write split-brain between PostgreSQL and the broker. For a single acquirer rail in the 50 to 250 RPS range, PostgreSQL <code>FOR UPDATE SKIP LOCKED</code> removes broker memory overhead, avoids broker-side Testcontainers flakiness, and keeps intake latency decoupled from downstream outages.
+          </p>
+          <p>
+            <code>DefaultSafDlqService</code> splits dispatch into three phases so <strong>no outbound HTTP call ever runs inside <code>@Transactional</code></strong>:
+          </p>
+          <ol>
+            <li><strong>Short claim transaction</strong>: locks due rows (<code>PENDING</code>, <code>RETRY_SCHEDULED</code>, or expired <code>IN_PROGRESS</code> leases) and commits a 30-second lease.</li>
+            <li><strong>Outbound HTTP outside any transaction</strong>: sends to the synthetic acquirer with <code>2s</code> connect and <code>5s</code> read timeouts and a deterministic <code>X-Switch-Transfer-Id</code> header.</li>
+            <li><strong>Short finalize transaction</strong>: records delivery, schedules exponential backoff with full jitter (<code>max_attempts = 5</code>), reverses immediately on permanent <code>4xx</code> rejection, or moves to <code>DEAD_LETTERED</code>.</li>
+          </ol>
+
+          <p>The claim query in <code>JdbcSafOutboxRepository.claimDueBatch</code>:</p>
+          <div class="code-block">
+            <div class="code-block-head">
+              <span>SQL</span>
+              <span>JdbcSafOutboxRepository.claimDueBatch</span>
+            </div>
+            <pre><code>SELECT id, transfer_id, status, attempt_count, max_attempts, replay_count, payload_json
+FROM saf_outbox_messages
+WHERE (status IN ('PENDING', 'RETRY_SCHEDULED') AND next_attempt_at &lt;= :now)
+   OR (status = 'IN_PROGRESS' AND lease_until &lt; :now)
+ORDER BY next_attempt_at ASC
+LIMIT :batchSize
+FOR UPDATE SKIP LOCKED</code></pre>
+          </div>
+
+          <h3 id="suspense-hold">The Rule That Saves Money: <code>SUSPENSE_HOLD</code> Over Blind Reversal</h3>
+          <ul>
+            <li><strong>Permanent <code>4xx</code> rejection</strong> (acquirer explicitly refused the instruction): safe to transition to <code>FAILED_PERMANENT</code> and post a compensating <code>REVERSAL</code> journal automatically.</li>
+            <li><strong>Exhausted ambiguous timeouts</strong> (<code>504</code>, dropped socket after 5 attempts): transition to <code>DEAD_LETTERED</code> and hold the transfer in <strong><code>SUSPENSE_HOLD</code></strong>. Never auto-refund blindly. Wait for EOD clearing reconciliation or an authenticated <code>OPERATOR</code> resolution (<code>/v1/admin/transfers/{id}/resolve</code> with a mandatory audited <code>operatorReason</code>).</li>
+          </ul>
+
+          <h2 id="mtls-hmac-callbacks">4. Dual-Mode mTLS + HMAC-SHA256 Callbacks</h2>
+          <p>
+            Settlement webhooks move money from reserved suspense to final settlement or reversal. Treating them like ordinary unsigned POST endpoints invites forged settlements and replay attacks.
+          </p>
+          <p>Every request to <code>POST /v1/callbacks/acquirer</code> passes four layers:</p>
+          <ol>
+            <li><strong>Origin identity (<code>MtlsIdentityVerifier</code>)</strong>: either live Tomcat X.509 client certificates (<code>--spring.profiles.active=mtls</code>, generated locally via <code>scripts/gen-synthetic-mtls.sh</code>) or fail-closed allowlisted proxy headers (<code>PROXY_HEADER</code>, which rejects empty allowlists at startup).</li>
+            <li><strong>Constant-time HMAC-SHA256 (<code>HmacReplayVerifier</code>)</strong>: computed over <code>timestamp.nonce.rawBody</code> and compared with <code>MessageDigest.isEqual</code>.</li>
+            <li><strong>Replay defense</strong>: <code>+/- 300s</code> timestamp window plus <code>UNIQUE (provider_event_id)</code> and <code>UNIQUE (nonce)</code> in <code>callback_receipts</code> (<code>V4</code>) inserted via <code>ON CONFLICT DO NOTHING</code>.</li>
+            <li><strong>Amount/currency &amp; state-machine lock</strong>: callbacks must match the recorded transfer amount and currency; <code>PaymentTransferStateMachine</code> rejects conflicting terminal mutations (<code>DECLINED</code> after <code>SETTLED</code> returns <code>409</code>).</li>
+          </ol>
+
+          <h2 id="eod-reconciliation">5. Five-Way EOD Clearing Reconciliation</h2>
+          <p>
+            Real-time callbacks miss things. At end of day, an operator ingests a clearing CSV from the confined SFTP-drop directory (or multipart upload). <code>SftpDropDirectoryAdapter</code> blocks <code>/</code>, <code>\</code>, and <code>..</code>, resolves canonical <code>toRealPath()</code>, verifies the file stays inside the drop root, and enforces a 10 MB cap. Identical files are deduplicated via <code>clearing_batches.file_sha256 UNIQUE</code> (<code>V5</code>).
+          </p>
+          <p>The classifier categorizes every mismatch into five types:</p>
+          <ol>
+            <li><code>MISSING_DOWNSTREAM</code></li>
+            <li><code>ORPHAN_DOWNSTREAM</code></li>
+            <li><code>AMOUNT_MISMATCH</code></li>
+            <li><code>CURRENCY_MISMATCH</code></li>
+            <li><code>STATUS_MISMATCH</code></li>
+          </ol>
+          <p>
+            In <code>EndToEndFailureInjectionIntegrationTest</code>, combining a duplicate merchant submission, two consecutive WireMock <code>503</code> failures, SAF retry recovery, duplicate signed mTLS/HMAC <code>SETTLED</code> callbacks, and EOD clearing CSV ingestion produces <strong><code>0</code> double charges, <code>100%</code> balanced journals, and <code>RECONCILED_CLEAN</code></strong>.
+          </p>
+
+          <h2 id="k6-benchmark">6. Containerized <code>k6</code> Benchmark (Measured, Not Guessed)</h2>
+          <p>
+            Measured on <strong>2026-12-29</strong> using <code>docker.io/grafana/k6:0.56.0</code> (<code>scripts/run-k6-benchmark.sh</code>) hitting <code>POST /v1/payments</code> (full ACID path: SHA-256 API key auth, idempotency lock, <code>FOR UPDATE</code> double-entry reserve, and SAF outbox enqueue) on packaged <code>payment-switch-sandbox-0.1.0-SNAPSHOT.jar</code> against PostgreSQL 17.
+          </p>
+          <ul>
+            <li><strong>Environment</strong>: Fedora Linux, AMD Ryzen 5 PRO 5650U (12 logical cores), 14 GiB RAM, OpenJDK <code>25.0.5.1</code>, PostgreSQL 17 container</li>
+            <li><strong>Load</strong>: <code>5s @ 50 RPS</code> warm-up followed by <code>30s @ 100 RPS</code> constant-arrival-rate across 2 synthetic merchants and 3 currencies (<code>KES</code>, <code>USD</code>, <code>EUR</code>)</li>
+          </ul>
+
+          <div class="table-wrap" role="region" aria-label="Containerized k6 load benchmark results" tabindex="0">
+            <table class="evidence-table">
+              <caption>Measured k6 benchmark against packaged JAR + PostgreSQL 17 (2026-12-29)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Metric</th>
+                  <th scope="col">Measured Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Sustained Throughput</td>
+                  <td><strong><code>99.98 RPS</code></strong> (<code>3,000 / 3,000</code>, <code>0</code> dropped)</td>
+                </tr>
+                <tr>
+                  <td>Latency <code>p50</code></td>
+                  <td><strong><code>17.74 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td>Latency <code>p90</code></td>
+                  <td><strong><code>22.21 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td>Latency <code>p95</code></td>
+                  <td><strong><code>23.05 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td>Latency <code>p99</code></td>
+                  <td><strong><code>34.07 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td>Latency <code>avg</code> / <code>max</code></td>
+                  <td><code>19.07 ms</code> / <code>161.37 ms</code></td>
+                </tr>
+                <tr>
+                  <td>HTTP Error Rate</td>
+                  <td><strong><code>0.00%</code></strong> (<code>0 / 3,000</code>)</td>
+                </tr>
+                <tr>
+                  <td>Check Pass Rate (<code>202</code> + <code>ACCEPTED</code>)</td>
+                  <td><strong><code>100.00%</code></strong> (<code>6,000 / 6,000</code>)</td>
+                </tr>
+                <tr>
+                  <td>Post-Benchmark Ledger Integrity</td>
+                  <td><code>transfers = saf_outbox = reserve_journals = 3,251</code>, <strong><code>unbalanced_journals = 0</code></strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            Local verification suite: <strong><code>75 tests run, 0 failures, 0 errors, 0 skipped</code></strong> (<code>BUILD SUCCESS</code> in <code>27.3s</code>).
+          </p>
+
+          <h2 id="security-residual-risks">7. Security Model &amp; Honest Residual Risks</h2>
+          <p>On top of app-level controls, the repository ships:</p>
+          <ul>
+            <li><strong><code>SECURITY.md</code></strong> and a code-grounded <strong><a href="https://github.com/amerucandior/payment-switch-sandbox/blob/main/docs/security/stride-threat-model.md" target="_blank" rel="noopener noreferrer">STRIDE Threat Model</a></strong> mapping trust boundaries <code>TB-1</code>..<code>TB-7</code> and threats <code>T-01</code>..<code>T-12</code> to exact classes, SQL constraints, and tests.</li>
+            <li><strong><a href="https://github.com/amerucandior/payment-switch-sandbox/blob/main/docs/security/control-mapping.md" target="_blank" rel="noopener noreferrer">Compliance &amp; Traceability Control Mapping</a></strong> aligned to Kenya Data Protection Act (2019), PCI-DSS v4.0 architectural concepts, and ISO 20022 traceability primitives (<code>UETR</code>, <code>EndToEndId</code>, <code>pacs.008</code>, <code>pacs.002</code>, <code>camt.053</code>), explicitly disclaiming certification.</li>
+            <li><strong>Supply-chain hardening</strong>: CycloneDX SBOM (<code>target/bom.json</code> via <code>cyclonedx-maven-plugin:2.9.3</code>), weekly <code>.github/dependabot.yml</code>, GitHub Actions pinned to 40-char commit SHAs, Trivy filesystem/image scanning, SHA256-digest-pinned container images in both <code>Dockerfile</code> and <code>compose.yaml</code>, non-root UID <code>10001</code>, <code>read_only: true</code>, <code>cap_drop: ["ALL"]</code>, <code>no-new-privileges:true</code>, and <code>tmpfs</code> <code>/tmp</code> (<code>noexec,nosuid</code>).</li>
+          </ul>
+
+          <p>Equally important is stating what a sandbox <strong>does not</strong> solve (<code>R-01</code>..<code>R-06</code> in the threat model):</p>
+          <ul>
+            <li><strong>No JVM-level HTTP rate limiting</strong> (intentionally omitted so <code>k6</code> measures raw switch throughput; put token-bucket limits at an API gateway/WAF).</li>
+            <li><strong><code>PROXY_HEADER</code> mTLS mode trusts upstream headers</strong> unless ingress strips them and authenticates to the switch via <code>DIRECT_TLS</code>.</li>
+            <li><strong>Management endpoints (<code>/actuator/prometheus</code>, <code>/actuator/health</code>) and Swagger UI</strong> share the main port for local ergonomics (though <code>/env</code>, <code>/heapdump</code>, and <code>/mappings</code> return <code>404</code>); move management off the public listener in production.</li>
+            <li><strong>No PostgreSQL RLS, column encryption-at-rest, dual-key HMAC rotation, or expiring API keys</strong> yet.</li>
+            <li><strong>Alpine JRE 25 keeps <code>/bin/sh</code> and <code>wget</code></strong> for <code>HEALTHCHECK</code> compatibility; strict zero-shell clusters should use <code>jlink</code> on distroless.</li>
+          </ul>
+
+          <h2 id="run-it-yourself">Run It Yourself</h2>
+          <div class="code-block">
+            <div class="code-block-head">
+              <span>Shell</span>
+              <span>Local test suite &amp; k6 benchmark</span>
+            </div>
+            <pre><code>git clone https://github.com/amerucandior/payment-switch-sandbox.git
+cd payment-switch-sandbox
+./mvnw -B test-compile test        # 75 unit + Testcontainers integration tests
+./scripts/run-k6-benchmark.sh      # Reproduces the containerized k6 load run</code></pre>
+          </div>
+          <p>
+            All code, certificates, merchants, and clearing files are 100% synthetic. No external cloud account or real payment credentials are required.
+          </p>
+
+          <p class="article-signoff">
+            <em>Built by <a href="../../">Ian Mwirigi</a>, Full-Stack &amp; Fintech Software Engineer in Nairobi, Kenya.</em>
+          </p>
+        </div>
+
+        <aside class="article-footer-nav" aria-label="Next deep dive and navigation">
+          <div class="article-footer-meta">
+            <p class="article-footer-kicker">Next write-up</p>
+            <a class="article-footer-link" href="../testing-llm-pipelines/">Testing an LLM Pipeline Like a Payment System</a>
+          </div>
+          <div class="essay-actions">
+            <a class="action-btn action-btn--primary" href="https://github.com/amerucandior/payment-switch-sandbox" target="_blank" rel="noopener noreferrer">View GitHub repo</a>
+            <a class="action-btn action-btn--secondary" href="../">All writing</a>
+          </div>
+        </aside>
+      </article>
+    </div>
+  </main>
+
+  <footer class="writing-footer">
+    <div class="writing-frame writing-footer-inner">
+      <p class="writing-footer-note">Ian Mwirigi, Nairobi, Kenya. Static HTML and CSS deployed via GitHub Pages.</p>
+      <ul class="writing-footer-links">
+        <li><a href="../../">Portfolio</a></li>
+        <li><a href="../">Writing</a></li>
+        <li><a href="https://github.com/amerucandior" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="mailto:ianmwirigi@outlook.com">Email</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

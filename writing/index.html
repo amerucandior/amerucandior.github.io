@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Writing - Ian Mwirigi</title>
+  <meta name="description" content="Technical deep dives by Ian Mwirigi on regulated payment switch failure modes, integer-cent double-entry ledgers, prompt-injection isolation, and deterministic LLM evaluation harnesses.">
+  <link rel="canonical" href="https://amerucandior.github.io/writing/">
+  <meta property="og:title" content="Writing - Ian Mwirigi">
+  <meta property="og:description" content="Technical deep dives on payment switch timeouts, double-entry accounting, prompt-injection guardrails, and $0 deterministic LLM evaluation.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://amerucandior.github.io/writing/">
+  <meta property="og:image" content="https://amerucandior.github.io/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ian Mwirigi, Full-Stack and Fintech Software Engineer in Nairobi, Kenya">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Writing - Ian Mwirigi">
+  <meta name="twitter:description" content="Technical deep dives on payment switch timeouts, double-entry accounting, prompt-injection guardrails, and $0 deterministic LLM evaluation.">
+  <meta name="twitter:image" content="https://amerucandior.github.io/assets/og-image.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "CollectionPage",
+          "@id": "https://amerucandior.github.io/writing/#webpage",
+          "url": "https://amerucandior.github.io/writing/",
+          "name": "Writing - Ian Mwirigi",
+          "description": "Technical deep dives by Ian Mwirigi on regulated payment switch failure modes, integer-cent double-entry ledgers, prompt-injection isolation, and deterministic LLM evaluation harnesses.",
+          "author": {
+            "@type": "Person",
+            "name": "Ian Mwirigi",
+            "url": "https://amerucandior.github.io/"
+          },
+          "mainEntity": {
+            "@type": "ItemList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "url": "https://amerucandior.github.io/writing/payment-switch-timeouts/",
+                "name": "Why Blind Auto-Reversal Loses Money on Payment Timeouts"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "url": "https://amerucandior.github.io/writing/testing-llm-pipelines/",
+                "name": "Testing an LLM Pipeline Like a Payment System"
+              }
+            ]
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://amerucandior.github.io/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Writing",
+              "item": "https://amerucandior.github.io/writing/"
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/writing.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="writing-header">
+    <div class="writing-frame writing-header-inner">
+      <a class="writing-brand" href="../" aria-label="Ian Mwirigi portfolio home">
+        <svg width="38" height="38" viewBox="0 0 64 64" role="img" aria-hidden="true">
+          <rect width="64" height="64" rx="18" fill="#1e1f24"/>
+          <path d="M12 34 H52 A20 20 0 0 1 12 34 Z" fill="#ff5b51"/>
+          <rect x="17" y="16" width="6" height="22" rx="3" fill="#ffffff"/>
+          <path d="M29 38 V19 a3 3 0 0 1 5.2 -2 l5.3 6.2 l5.3 -6.2 a3 3 0 0 1 5.2 2 V38 h-5.5 V26.8 l-3.1 3.6 a2.5 2.5 0 0 1 -3.8 0 l-3.1 -3.6 V38 Z" fill="#ffffff"/>
+          <circle cx="20" cy="48" r="4.5" fill="#ffd951"/>
+        </svg>
+        <span class="writing-wordmark">Ian Mwirigi</span>
+      </a>
+      <nav class="writing-nav" aria-label="Primary navigation">
+        <a class="writing-nav-link" href="../">Portfolio</a>
+        <a class="writing-nav-link" href="./" aria-current="page">Writing</a>
+        <a class="writing-nav-link" href="https://github.com/amerucandior" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="writing-nav-link" href="../assets/Ian_Mwirigi_CV.pdf" download="Ian_Mwirigi_CV.pdf">CV (PDF)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="writing-main">
+    <div class="writing-frame">
+      <nav aria-label="Breadcrumb">
+        <ol class="breadcrumbs">
+          <li><a href="../">Portfolio</a></li>
+          <li aria-current="page">Writing</li>
+        </ol>
+      </nav>
+
+      <header class="index-intro">
+        <h1 class="index-title">Engineering <span class="index-title-serif">deep dives</span></h1>
+        <p class="index-lead">
+          Architecture notes, failure-mode proofs, and measured verification write-ups from public repositories built in Java, PostgreSQL, and Python. Every benchmark and test figure is tied directly to runnable code.
+        </p>
+      </header>
+
+      <section class="essay-list" aria-label="Published technical deep dives">
+        <article class="essay-card essay-card--coral">
+          <div class="essay-meta">
+            <span class="essay-meta-tag">Fintech &amp; Payment Rails</span>
+            <time datetime="2026-12-29">2026-12-29</time>
+            <span>10 min read</span>
+            <span>Java 25, Spring Boot 4, PostgreSQL 17</span>
+          </div>
+          <h2 class="essay-card-title">
+            <a href="./payment-switch-timeouts/">Why Blind Auto-Reversal Loses Money on Payment Timeouts</a>
+          </h2>
+          <p class="essay-card-sub">
+            Building a synthetic-data regulated payment switch with integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED Store-and-Forward recovery, <code>SUSPENSE_HOLD</code> instead of blind refunds, dual-mode mTLS + HMAC callbacks, and 5-way EOD clearing reconciliation.
+          </p>
+          <p class="essay-proof">
+            <strong>Measured receipts:</strong> 75 JUnit + Testcontainers tests passing; containerized k6 load run at 99.98 RPS, p95 23.05 ms, p99 34.07 ms, 0.00% errors, and 0 unbalanced journals.
+          </p>
+          <div class="essay-actions">
+            <a class="action-btn action-btn--primary" href="./payment-switch-timeouts/">Read write-up</a>
+            <a class="action-btn action-btn--secondary" href="https://github.com/amerucandior/payment-switch-sandbox" target="_blank" rel="noopener noreferrer">View GitHub repo</a>
+          </div>
+        </article>
+
+        <article class="essay-card essay-card--electric">
+          <div class="essay-meta">
+            <span class="essay-meta-tag">LLM Systems &amp; Evaluation</span>
+            <time datetime="2026-12-29">2026-12-29</time>
+            <span>8 min read</span>
+            <span>Python 3.13, Pydantic, pytest</span>
+          </div>
+          <h2 class="essay-card-title">
+            <a href="./testing-llm-pipelines/">Testing an LLM Pipeline Like a Payment System</a>
+          </h2>
+          <p class="essay-card-sub">
+            Prompt-injection isolation with delimiter breakout escaping, monotonic deterministic <code>0.80</code> review gating, provider-agnostic token and cost telemetry, and a <code>$0</code> golden-set replay eval harness with zero extra eval-framework dependencies.
+          </p>
+          <p class="essay-proof">
+            <strong>Verified replay receipts:</strong> 49 pytest tests passing; 40-email offline replay harness hits 8/8 strict gates, 100.0% injection containment (9 adversarial cases), and 100.0% review catch rate (13 cases) at $0.00 CI cost.
+          </p>
+          <div class="essay-actions">
+            <a class="action-btn action-btn--primary" href="./testing-llm-pipelines/">Read write-up</a>
+            <a class="action-btn action-btn--secondary" href="https://github.com/amerucandior/job-tracker-agent" target="_blank" rel="noopener noreferrer">View GitHub repo</a>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer class="writing-footer">
+    <div class="writing-frame writing-footer-inner">
+      <p class="writing-footer-note">Built by Ian Mwirigi in Nairobi, Kenya. Static HTML and CSS deployed via GitHub Pages.</p>
+      <ul class="writing-footer-links">
+        <li><a href="../">Back to portfolio</a></li>
+        <li><a href="https://github.com/amerucandior" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/ian-mwirigi-27939821a/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+        <li><a href="mailto:ianmwirigi@outlook.com">Email</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

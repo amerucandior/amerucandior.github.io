@@ -37,7 +37,7 @@ jobs:
           rm -rf _site
           mkdir -p _site/scripts
           cp index.html .nojekyll robots.txt sitemap.xml llms.txt _site/
-          cp -r assets styles _site/
+          cp -r assets styles writing _site/
           cp scripts/app.js _site/scripts/app.js
 
       - name: Upload Pages artifact

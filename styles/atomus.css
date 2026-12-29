@@ -269,6 +269,37 @@ select {
   color: var(--color-white);
 }
 
+.masthead-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
+.masthead-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 14.4px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #c8d0df;
+  transition: color var(--duration-fast) var(--ease-atomus),
+    background-color var(--duration-fast) var(--ease-atomus);
+}
+
+.masthead-nav-link:hover {
+  color: var(--color-white);
+  background-color: var(--color-preview);
+  outline: 0;
+}
+
 .hero-scene {
   padding-top: 8px;
   padding-bottom: var(--space-chapter);

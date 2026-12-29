@@ -35,7 +35,10 @@ function startStaticServer() {
     const server = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
       const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
-      const filePath = path.resolve(REPO_ROOT, rel);
+      let filePath = path.resolve(REPO_ROOT, rel);
+      if (filePath.startsWith(REPO_ROOT) && fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(filePath, "index.html");
+      }
       if (!filePath.startsWith(REPO_ROOT) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("Not found");
@@ -57,8 +60,12 @@ function startStaticServer() {
 async function runHttpProbes(baseUrl) {
   const routes = [
     { p: "/", type: "text/html", nonEmpty: true },
+    { p: "/writing/", type: "text/html", nonEmpty: true },
+    { p: "/writing/payment-switch-timeouts/", type: "text/html", nonEmpty: true },
+    { p: "/writing/testing-llm-pipelines/", type: "text/html", nonEmpty: true },
     { p: "/styles/tokens.css", type: "text/css", nonEmpty: true },
     { p: "/styles/atomus.css", type: "text/css", nonEmpty: true },
+    { p: "/styles/writing.css", type: "text/css", nonEmpty: true },
     { p: "/scripts/app.js", type: "javascript", nonEmpty: true },
     { p: "/assets/favicon.svg", type: "image/svg+xml", nonEmpty: true },
     { p: "/assets/og-image.png", type: "image/png", nonEmpty: true },
@@ -391,6 +398,37 @@ async function main() {
     assert(inspectorResult.fintechPublicCount === 2, `Public fintech filter narrowed to ${inspectorResult.fintechPublicCount} (${inspectorResult.fintechPublicTitle})`);
     assert(inspectorResult.proofVisible && inspectorResult.flowHidden && inspectorResult.flowRestored && inspectorResult.proofHiddenAgain, "Lens toggle swapped flow diagram and proof/stack panel computed display cleanly");
 
+    // Verify Read write-up secondary links on payment-switch-sandbox and job-tracker-agent
+    const writeupLinks = await evalJs(
+      cdp,
+      sessionId,
+      `(() => {
+        const sel = document.querySelector("#system-select");
+        const checkId = (id) => {
+          sel.value = id;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          return Array.from(document.querySelectorAll("#preview-links a")).map((a) => ({
+            text: a.textContent.trim(),
+            href: a.getAttribute("href"),
+            target: a.getAttribute("target") || ""
+          }));
+        };
+        const pss = checkId("payment-switch-sandbox");
+        const jta = checkId("job-tracker-agent");
+        sel.value = "gimac-api";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        return { pss, jta };
+      })()`
+    );
+    assert(
+      writeupLinks.pss.some((l) => l.text === "Read write-up" && l.href === "./writing/payment-switch-timeouts/" && l.target === ""),
+      "Inspector payment-switch-sandbox card links to ./writing/payment-switch-timeouts/ (same-tab)"
+    );
+    assert(
+      writeupLinks.jta.some((l) => l.text === "Read write-up" && l.href === "./writing/testing-llm-pipelines/" && l.target === ""),
+      "Inspector job-tracker-agent card links to ./writing/testing-llm-pipelines/ (same-tab)"
+    );
+
     // Semantic h1, SEO metadata, dead-link absence, and WCAG AA contrast assertions
     const a11ySeo = await evalJs(
       cdp,
@@ -482,6 +520,134 @@ async function main() {
       assert(overflow.sw <= overflow.iw, `Viewport ${w}x${h}: scrollWidth ${overflow.sw} <= innerWidth ${overflow.iw}`);
       if (KEEP_SCREENSHOTS && w === 375) {
         await saveShot(cdp, sessionId, "mobile-375.png", false);
+      }
+    }
+
+    // Verify /writing/ static pages (SEO, contrast, diagram/notice presence, and 1440/390/320 zero overflow)
+    const writingPages = [
+      {
+        path: "/writing/",
+        shotPrefix: "writing-index",
+        expectedSchema: "CollectionPage",
+        requiresSvg: false,
+        requiresNotice: false
+      },
+      {
+        path: "/writing/payment-switch-timeouts/",
+        shotPrefix: "writing-payment",
+        expectedSchema: "TechArticle",
+        requiresSvg: true,
+        requiresNotice: false
+      },
+      {
+        path: "/writing/testing-llm-pipelines/",
+        shotPrefix: "writing-llm",
+        expectedSchema: "TechArticle",
+        requiresSvg: false,
+        requiresNotice: true
+      }
+    ];
+
+    for (const page of writingPages) {
+      await cdp.send(
+        "Emulation.setDeviceMetricsOverride",
+        { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+        sessionId
+      );
+      const navDone = new Promise((resolve) => {
+        cdp.on("Page.loadEventFired", () => resolve());
+      });
+      await cdp.send("Page.navigate", { url: `${serverObj.baseUrl}${page.path}` }, sessionId);
+      await Promise.race([navDone, new Promise((r) => setTimeout(r, 6000))]);
+      await new Promise((r) => setTimeout(r, 350));
+
+      const pageAudit = await evalJs(
+        cdp,
+        sessionId,
+        `(() => {
+          const parseRgb = (s) => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+          const lum = ([r, g, b]) => {
+            const ch = [r, g, b].map((v) => {
+              const n = v / 255;
+              return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+          };
+          const ratio = (sel, bgSel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            const fg = parseRgb(getComputedStyle(el).color);
+            const bgEl = bgSel ? document.querySelector(bgSel) : el;
+            const bg = parseRgb(getComputedStyle(bgEl).backgroundColor);
+            const l1 = lum(fg), l2 = lum(bg);
+            return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+          };
+          const jsonLdRaw = document.querySelector("script[type='application/ld+json']")?.textContent || "";
+          const svgRect = document.querySelector(".diagram-svg")?.getBoundingClientRect();
+          const noticeEl = document.querySelector(".callout-notice");
+          return {
+            h1Text: document.querySelector("h1")?.textContent?.replace(/\\s+/g, " ").trim() || "",
+            canonical: document.querySelector("link[rel='canonical']")?.getAttribute("href") || "",
+            ogImage: document.querySelector("meta[property='og:image']")?.getAttribute("content") || "",
+            twitterCard: document.querySelector("meta[name='twitter:card']")?.getAttribute("content") || "",
+            jsonLdRaw,
+            hasSvg: Boolean(svgRect && svgRect.width > 300 && svgRect.height > 150),
+            hasNotice: Boolean(noticeEl && noticeEl.getBoundingClientRect().height > 40),
+            contrast: {
+              body: ratio("body", "body"),
+              navLink: ratio(".writing-nav-link", "body"),
+              primaryBtn: ratio(".action-btn--primary", ".action-btn--primary"),
+              secondaryBtn: ratio(".action-btn--secondary", "body"),
+              calloutHead: ratio(".callout-notice-head", ".callout-notice")
+            }
+          };
+        })()`
+      );
+
+      assert(pageAudit.h1Text.length > 0, `${page.path}: non-empty h1 ("${pageAudit.h1Text}")`);
+      assert(
+        pageAudit.canonical === `https://amerucandior.github.io${page.path}`,
+        `${page.path}: canonical matches ${pageAudit.canonical}`
+      );
+      assert(Boolean(pageAudit.ogImage && pageAudit.twitterCard), `${page.path}: OG image and Twitter card present`);
+      assert(pageAudit.jsonLdRaw.includes(`"${page.expectedSchema}"`), `${page.path}: JSON-LD includes ${page.expectedSchema}`);
+      if (page.requiresSvg) {
+        assert(pageAudit.hasSvg, `${page.path}: inline architecture SVG renders with non-zero dimensions`);
+      }
+      if (page.requiresNotice) {
+        assert(pageAudit.hasNotice, `${page.path}: replay-vs-live honesty notice renders visibly`);
+      }
+      for (const [k, v] of Object.entries(pageAudit.contrast)) {
+        if (v !== null) {
+          assert(v >= 4.5, `${page.path}: WCAG AA contrast ${k}: ${v}:1 >= 4.5:1`);
+        }
+      }
+
+      if (KEEP_SCREENSHOTS) {
+        await saveShot(cdp, sessionId, `${page.shotPrefix}-1440.png`, false);
+        await saveShot(cdp, sessionId, `${page.shotPrefix}-full-1440.png`, true);
+      }
+
+      for (const [w, h] of [
+        [1440, 900],
+        [390, 844],
+        [320, 700]
+      ]) {
+        await cdp.send(
+          "Emulation.setDeviceMetricsOverride",
+          { width: w, height: h, deviceScaleFactor: 1, mobile: w <= 768 },
+          sessionId
+        );
+        await new Promise((r) => setTimeout(r, 150));
+        const overflow = await evalJs(
+          cdp,
+          sessionId,
+          `({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })`
+        );
+        assert(overflow.sw <= overflow.iw, `${page.path} ${w}x${h}: scrollWidth ${overflow.sw} <= innerWidth ${overflow.iw}`);
+        if (KEEP_SCREENSHOTS && w === 390) {
+          await saveShot(cdp, sessionId, `${page.shotPrefix}-390.png`, false);
+        }
       }
     }
 

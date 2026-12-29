@@ -126,56 +126,143 @@ function checkAtomusTokens() {
   if (missingSizes === 0) pass(`All ${requiredSizes.length} Atomus typography sizes present in styles/atomus.css`);
 }
 
+function resolveLocalHref(htmlFilePath, rawHref) {
+  const clean = rawHref.split("#")[0].split("?")[0];
+  if (!clean) return { exists: true, resolved: htmlFilePath };
+  const baseDir = clean.startsWith("/") ? REPO_ROOT : path.dirname(htmlFilePath);
+  const target = clean.startsWith("/") ? clean.slice(1) : clean;
+  const resolved = path.resolve(baseDir, target);
+  if (!resolved.startsWith(REPO_ROOT)) {
+    return { exists: false, resolved };
+  }
+  if (!fs.existsSync(resolved)) {
+    return { exists: false, resolved };
+  }
+  if (fs.statSync(resolved).isDirectory()) {
+    const dirIndex = path.join(resolved, "index.html");
+    return { exists: fs.existsSync(dirIndex), resolved: dirIndex };
+  }
+  return { exists: true, resolved };
+}
+
 function checkHtmlLinksAndEmoji() {
-  const html = fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
+  const writingDir = path.join(REPO_ROOT, "writing");
+  const writingHtmlFiles = fs.existsSync(writingDir)
+    ? walkFiles(writingDir).filter((file) => file.endsWith(".html"))
+    : [];
+  const htmlFiles = [path.join(REPO_ROOT, "index.html"), ...writingHtmlFiles.sort()];
   const appJs = fs.readFileSync(path.join(REPO_ROOT, "scripts/app.js"), "utf8");
 
-  const ids = new Set();
-  for (const m of html.matchAll(/\bid="([^"]+)"/g)) {
-    ids.add(m[1]);
-  }
-
-  let brokenRefs = 0;
-  for (const m of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
-    const raw = m[1];
-    if (
-      raw.startsWith("http://") ||
-      raw.startsWith("https://") ||
-      raw.startsWith("mailto:") ||
-      raw.startsWith("tel:")
-    ) {
-      continue;
-    }
-    if (raw.startsWith("#")) {
-      const target = raw.slice(1);
-      if (!ids.has(target)) {
-        brokenRefs += 1;
-        fail(`Broken internal anchor #${target} in index.html`);
-      }
-      continue;
-    }
-    const clean = raw.split("#")[0].split("?")[0];
-    const resolved = path.resolve(REPO_ROOT, clean);
-    if (!fs.existsSync(resolved)) {
-      brokenRefs += 1;
-      fail(`Missing local asset/link ${raw} in index.html`);
-    }
-  }
-  if (brokenRefs === 0) pass("All local href/src references and #id anchors resolve in index.html");
-
   const emojiRx = /\p{Extended_Pictographic}/gu;
-  const htmlEmoji = html.match(emojiRx) || [];
-  const jsEmoji = appJs.match(emojiRx) || [];
-  if (htmlEmoji.length === 0 && jsEmoji.length === 0) {
-    pass("Zero non-SVG emoji characters in index.html and scripts/app.js");
-  } else {
-    fail(`Found emoji characters: html=[${htmlEmoji.join(",")}] js=[${jsEmoji.join(",")}]`);
+  let brokenRefs = 0;
+  let emojiHits = 0;
+  let telHits = 0;
+  let jsonLdErrors = 0;
+
+  for (const htmlFile of htmlFiles) {
+    const relFile = path.relative(REPO_ROOT, htmlFile);
+    const html = fs.readFileSync(htmlFile, "utf8");
+
+    const ids = new Set();
+    for (const m of html.matchAll(/\bid="([^"]+)"/g)) {
+      ids.add(m[1]);
+    }
+
+    for (const m of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const raw = m[1];
+      if (
+        raw.startsWith("http://") ||
+        raw.startsWith("https://") ||
+        raw.startsWith("mailto:") ||
+        raw.startsWith("tel:")
+      ) {
+        continue;
+      }
+      if (raw.startsWith("#")) {
+        const target = raw.slice(1);
+        if (!ids.has(target)) {
+          brokenRefs += 1;
+          fail(`Broken internal anchor #${target} in ${relFile}`);
+        }
+        continue;
+      }
+      const { exists } = resolveLocalHref(htmlFile, raw);
+      if (!exists) {
+        brokenRefs += 1;
+        fail(`Missing local asset/link ${raw} in ${relFile}`);
+      }
+    }
+
+    const htmlEmoji = html.match(emojiRx) || [];
+    if (htmlEmoji.length > 0) {
+      emojiHits += htmlEmoji.length;
+      fail(`Found emoji characters in ${relFile}: [${htmlEmoji.join(",")}]`);
+    }
+
+    if (html.includes("tel:")) {
+      telHits += 1;
+      fail(`Found tel: link in ${relFile}`);
+    }
+
+    for (const m of html.matchAll(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      try {
+        JSON.parse(m[1]);
+      } catch (err) {
+        jsonLdErrors += 1;
+        fail(`Invalid JSON-LD in ${relFile}: ${err.message}`);
+      }
+    }
   }
 
-  if (html.includes("tel:")) {
-    fail("Found tel: link in index.html");
-  } else {
-    pass("Zero tel: links in index.html");
+  for (const m of appJs.matchAll(/url:\s*"(\.\/writing\/[^"]+)"/g)) {
+    const { exists } = resolveLocalHref(path.join(REPO_ROOT, "index.html"), m[1]);
+    if (!exists) {
+      brokenRefs += 1;
+      fail(`Missing local writing route ${m[1]} referenced in scripts/app.js`);
+    }
+  }
+
+  const jsEmoji = appJs.match(emojiRx) || [];
+  if (jsEmoji.length > 0) {
+    emojiHits += jsEmoji.length;
+    fail(`Found emoji characters in scripts/app.js: [${jsEmoji.join(",")}]`);
+  }
+
+  if (brokenRefs === 0) {
+    pass(`All local href/src references and #id anchors resolve across ${htmlFiles.length} HTML files and scripts/app.js`);
+  }
+  if (emojiHits === 0) {
+    pass(`Zero non-SVG emoji characters across ${htmlFiles.length} HTML files and scripts/app.js`);
+  }
+  if (telHits === 0) {
+    pass(`Zero tel: links across ${htmlFiles.length} HTML files`);
+  }
+  if (jsonLdErrors === 0) {
+    pass(`All JSON-LD blocks parse cleanly across ${htmlFiles.length} HTML files`);
+  }
+
+  const deepDivePaths = [
+    "writing/payment-switch-timeouts/index.html",
+    "writing/testing-llm-pipelines/index.html"
+  ];
+  let boundaryErrors = 0;
+  for (const rel of deepDivePaths) {
+    const full = path.join(REPO_ROOT, rel);
+    if (!fs.existsSync(full)) continue;
+    const html = fs.readFileSync(full, "utf8");
+    if (html.includes("Ready-to-Paste Distribution Pack")) {
+      boundaryErrors += 1;
+      fail(`Distribution Pack leaked into ${rel}`);
+    }
+    const articleMatch = html.match(/<article>([\s\S]*?)<\/article>/);
+    const articleBody = articleMatch ? articleMatch[1] : html;
+    if (/\b(?:GIMAC|Eclectics)\b/i.test(articleBody)) {
+      boundaryErrors += 1;
+      fail(`Unexpected employer/switch name inside article body in ${rel}`);
+    }
+  }
+  if (boundaryErrors === 0) {
+    pass("Deep dive HTML pages respect article-body content boundaries");
   }
 }
 
@@ -189,13 +276,49 @@ function checkPagesConfig() {
     pass(".nojekyll present at repository root");
   }
 
-  const requiredFiles = ["robots.txt", "sitemap.xml", "llms.txt", "assets/og-image.png", "assets/Ian_Mwirigi_CV.pdf"];
+  const requiredFiles = [
+    "robots.txt",
+    "sitemap.xml",
+    "llms.txt",
+    "assets/og-image.png",
+    "assets/Ian_Mwirigi_CV.pdf",
+    "styles/writing.css",
+    "writing/index.html",
+    "writing/payment-switch-timeouts/index.html",
+    "writing/testing-llm-pipelines/index.html"
+  ];
   for (const rel of requiredFiles) {
     if (!fs.existsSync(path.join(REPO_ROOT, rel))) {
-      fail(`Missing SEO/discovery asset: ${rel}`);
+      fail(`Missing SEO/discovery or writing asset: ${rel}`);
     } else {
       pass(`Found ${rel}`);
     }
+  }
+
+  const sitemap = fs.readFileSync(path.join(REPO_ROOT, "sitemap.xml"), "utf8");
+  const llmsTxt = fs.readFileSync(path.join(REPO_ROOT, "llms.txt"), "utf8");
+  const expectedUrls = [
+    "https://amerucandior.github.io/writing/",
+    "https://amerucandior.github.io/writing/payment-switch-timeouts/",
+    "https://amerucandior.github.io/writing/testing-llm-pipelines/"
+  ];
+  let seoMissing = 0;
+  for (const url of expectedUrls) {
+    if (!sitemap.includes(`<loc>${url}</loc>`)) {
+      seoMissing += 1;
+      fail(`sitemap.xml missing URL: ${url}`);
+    }
+    if (!llmsTxt.includes(url)) {
+      seoMissing += 1;
+      fail(`llms.txt missing URL: ${url}`);
+    }
+  }
+  if (!llmsTxt.includes("## Writing")) {
+    seoMissing += 1;
+    fail("llms.txt missing ## Writing section");
+  }
+  if (seoMissing === 0) {
+    pass("sitemap.xml and llms.txt include all /writing/ URLs");
   }
 
   if (!fs.existsSync(workflow)) {
@@ -208,6 +331,7 @@ function checkPagesConfig() {
     "actions/configure-pages@v5",
     "actions/upload-pages-artifact@v3",
     "actions/deploy-pages@v4",
+    "cp -r assets styles writing _site/",
     "cp scripts/app.js _site/scripts/app.js",
     "robots.txt",
     "sitemap.xml",
