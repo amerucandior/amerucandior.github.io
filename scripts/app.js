@@ -29,8 +29,8 @@ const SYSTEMS = [
     isPublic: true,
     badge: "Public GitHub repo · MIT",
     summary:
-      "Public greenfield payment switch in Java 25, Spring Boot 4, Spring Modulith, PostgreSQL 17, and Flyway proving append-only integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED Store-and-Forward retries with DLQ suspense hold, dual-mode synthetic mTLS + HMAC-SHA256 replay defense, EOD CSV reconciliation, and OpenTelemetry.",
-    proof: "75 JUnit/Testcontainers tests, 3 ADRs, live mTLS probe, k6: 99.98 RPS / p95 23.05ms / p99 34.07ms / 0% errors",
+      "Public greenfield payment switch in Java 25, Spring Boot 4, Spring Modulith, PostgreSQL 17, and Flyway proving append-only integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED Store-and-Forward retries with DLQ suspense hold, dual-mode synthetic mTLS + HMAC-SHA256 replay defense, EOD CSV reconciliation, OpenTelemetry, and security hardening (SECURITY.md, STRIDE threat model, Kenya DPA/PCI/ISO 20022 control mapping, CycloneDX SBOM, Trivy CI, digest-pinned containers).",
+    proof: "75 JUnit/Testcontainers tests, 3 ADRs, STRIDE + SBOM + Trivy CI, live mTLS probe, k6: 99.98 RPS / p95 23.05ms / p99 34.07ms / 0% errors",
     stack: ["Java 25", "Spring Boot 4", "Spring Modulith", "PostgreSQL 17", "Flyway", "mTLS / HMAC", "OpenTelemetry", "k6", "Testcontainers"],
     flow: [
       { title: "Idempotent Intake", sub: "FOR UPDATE ledger + SAF", accent: "#ff5b51" },
@@ -71,12 +71,12 @@ const SYSTEMS = [
     isPublic: true,
     badge: "Public GitHub repo · MIT",
     summary:
-      "Autonomous Linux agent on systemd --user timers (0 MB idle RAM) monitoring Gmail (OAuth2) and Outlook (MSAL PKCE). Combines heuristic ATS pre-filtering with Gemini or local Ollama Pydantic extraction, SQLite idempotent checkpointing, and Notion board sync.",
-    proof: "5 ADRs (docs/adr/0001..0005), 5 pytest modules, MIT license",
+      "Autonomous Linux agent on systemd --user timers (0 MB idle RAM) monitoring Gmail (OAuth2) and Outlook (MSAL PKCE). Combines heuristic ATS pre-filtering (25% replay LLM-call reduction), <untrusted_email> prompt-injection guardrails, Gemini or local Ollama Pydantic extraction, deterministic 0.80 review gating, per-call token/cost telemetry, SQLite idempotent checkpointing, and Notion board sync.",
+    proof: "6 ADRs (0001..0006), 49 pytest tests (6 modules), 40-email $0 replay eval: 8/8 gates, 100% injection containment (9 cases), 96.3% stage accuracy, $0.2354/1k projected Gemini cost",
     stack: ["Python 3.13", "uv", "Gemini / Ollama", "Pydantic", "OAuth2 / MSAL PKCE", "SQLite", "systemd", "Notion API", "pytest"],
     flow: [
       { title: "Gmail & Outlook", sub: "OAuth2 + MSAL PKCE", accent: "#bea9f8" },
-      { title: "Heuristic + LLM", sub: "Pydantic JSON schema", accent: "#2172ff" },
+      { title: "Guardrails & LLM", sub: "Pydantic + 0.80 gate", accent: "#2172ff" },
       { title: "SQLite & Notion", sub: "Idempotent timeline", accent: "#19a97b" }
     ],
     links: [
