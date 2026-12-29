@@ -382,13 +382,13 @@ async function main() {
         return { initialCount, initialTitle, publicCount, firstPublicHref, fintechPublicCount, fintechPublicTitle, proofVisible, flowHidden, flowRestored, proofHiddenAgain };
       })()`
     );
-    assert(inspectorResult.initialCount === 10, `Initial inspector option count is ${inspectorResult.initialCount}`);
-    assert(inspectorResult.publicCount === 4, `Public-only filter narrowed options to ${inspectorResult.publicCount}`);
+    assert(inspectorResult.initialCount === 11, `Initial inspector option count is ${inspectorResult.initialCount}`);
+    assert(inspectorResult.publicCount === 5, `Public-only filter narrowed options to ${inspectorResult.publicCount}`);
     assert(
       inspectorResult.firstPublicHref.startsWith("https://github.com/amerucandior/"),
       `Public repo link verified: ${inspectorResult.firstPublicHref}`
     );
-    assert(inspectorResult.fintechPublicCount === 1, `Public fintech filter narrowed to ${inspectorResult.fintechPublicCount} (${inspectorResult.fintechPublicTitle})`);
+    assert(inspectorResult.fintechPublicCount === 2, `Public fintech filter narrowed to ${inspectorResult.fintechPublicCount} (${inspectorResult.fintechPublicTitle})`);
     assert(inspectorResult.proofVisible && inspectorResult.flowHidden && inspectorResult.flowRestored && inspectorResult.proofHiddenAgain, "Lens toggle swapped flow diagram and proof/stack panel computed display cleanly");
 
     // Semantic h1, SEO metadata, dead-link absence, and WCAG AA contrast assertions

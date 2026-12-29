@@ -8,6 +8,7 @@
 - Full-stack UIs in Angular (18 and 22) and Next.js 16 / React 19 / TypeScript.
 
 ## Public Repositories
+- [Payment Switch Sandbox](https://github.com/amerucandior/payment-switch-sandbox): 100% synthetic-data regulated payment switch in Java 25, Spring Boot 4, Spring Modulith, PostgreSQL 17, and Flyway proving append-only integer-cent double-entry ledger, payload-bound idempotency, SKIP LOCKED SAF outbox, dual-mode synthetic mTLS + HMAC-SHA256 replay-defended callbacks, EOD CSV reconciliation, OpenTelemetry, 3 ADRs, 75 JUnit/Testcontainers tests, and containerized k6 benchmark (99.98 RPS, p95 23.05 ms, p99 34.07 ms, 0.00% errors, 0 unbalanced journals) (MIT).
 - [Credit Passport API](https://github.com/amerucandior/credit-passport): Java 25, Spring Boot 4, Spring Modulith lender API with JWT consent gateway, OpenAPI, and 9 JUnit test files.
 - [Credit Passport Scoring](https://github.com/amerucandior/credit-passport-scoring): Python 3.13 FastAPI parser and rule-based scorer for M-Pesa, bank, and SACCO statements.
 - [Job Tracker Agent](https://github.com/amerucandior/job-tracker-agent): Autonomous Linux agent using systemd user timers, Gmail OAuth2, Outlook MSAL PKCE, Gemini/Ollama structured Pydantic extraction, SQLite checkpointing, Notion sync, 5 ADRs, and 5 pytest modules (MIT).

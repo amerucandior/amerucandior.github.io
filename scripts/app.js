@@ -20,6 +20,28 @@ const SYSTEMS = [
     links: []
   },
   {
+    id: "payment-switch-sandbox",
+    name: "Payment Switch Sandbox (Synthetic Regulated Rails)",
+    shortLabel: "Payment Switch Sandbox (Java 25 + k6)",
+    org: "Personal Open Source · 100% Synthetic Data",
+    domain: "fintech",
+    domainColor: "#ff5b51",
+    isPublic: true,
+    badge: "Public GitHub repo · MIT",
+    summary:
+      "Public greenfield payment switch in Java 25, Spring Boot 4, Spring Modulith, PostgreSQL 17, and Flyway proving append-only integer-cent double-entry accounting, payload-bound idempotency, SKIP LOCKED Store-and-Forward retries with DLQ suspense hold, dual-mode synthetic mTLS + HMAC-SHA256 replay defense, EOD CSV reconciliation, and OpenTelemetry.",
+    proof: "75 JUnit/Testcontainers tests, 3 ADRs, live mTLS probe, k6: 99.98 RPS / p95 23.05ms / p99 34.07ms / 0% errors",
+    stack: ["Java 25", "Spring Boot 4", "Spring Modulith", "PostgreSQL 17", "Flyway", "mTLS / HMAC", "OpenTelemetry", "k6", "Testcontainers"],
+    flow: [
+      { title: "Idempotent Intake", sub: "FOR UPDATE ledger + SAF", accent: "#ff5b51" },
+      { title: "SAF & Signed Hook", sub: "SKIP LOCKED + mTLS/HMAC", accent: "#2172ff" },
+      { title: "EOD Recon & OTel", sub: "5-class CSV + k6 proof", accent: "#19a97b" }
+    ],
+    links: [
+      { label: "View GitHub repo", url: "https://github.com/amerucandior/payment-switch-sandbox", primary: true }
+    ]
+  },
+  {
     id: "portals",
     name: "ESB Mesh & Full-Stack Operations Portal",
     shortLabel: "ESB Mesh & Portal (Spring + Angular)",
